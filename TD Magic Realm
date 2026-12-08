@@ -1,0 +1,3657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Astral Bastion: Academy Defense</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #2f4d14;
+      font-family: 'Fredoka', sans-serif;
+      color: #fefce8;
+    }
+    .font-fantasy {
+      font-family: 'Cinzel', serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    /* Crisp 2.5D Cartoon Fantasy HUD Panels */
+    .fantasy-panel {
+      background: linear-gradient(180deg, rgba(46, 33, 22, 0.94) 0%, rgba(28, 20, 14, 0.96) 100%);
+      border: 2px solid #b47b38;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(253, 224, 71, 0.25);
+    }
+    .fantasy-card {
+      background: linear-gradient(180deg, rgba(42, 30, 20, 0.96) 0%, rgba(24, 17, 12, 0.98) 100%);
+      border: 2.5px solid #d97706;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(254, 240, 138, 0.3);
+    }
+    .spell-btn {
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .spell-btn.active-spell {
+      border-color: #38bdf8 !important;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.75);
+      transform: scale(1.06);
+    }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 8px rgba(250, 204, 21, 0.45); }
+      50% { box-shadow: 0 0 20px rgba(250, 204, 21, 0.95); }
+    }
+    .btn-wave-ready {
+      animation: pulseGold 1.8s infinite;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+  <!-- Main 2.5D Battlefield Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TOP STATUS BAR -->
+  <header class="fixed top-2 left-2 right-2 sm:top-3 sm:left-4 sm:right-4 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Academy Lives, Mana & Stars -->
+    <div class="fantasy-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-3 sm:gap-4 pointer-events-auto">
+      <div class="flex items-center gap-1.5" title="Academy Sanctuary Integrity">
+        <div class="w-7 h-7 rounded-xl bg-rose-600/30 border border-rose-400/60 flex items-center justify-center text-rose-300 text-sm shadow-inner">
+          ❤️
+        </div>
+        <div>
+          <div class="text-[9px] uppercase tracking-wider text-amber-200/70 leading-none hidden md:block">Sanctuary</div>
+          <div id="hudLives" class="text-xs sm:text-sm font-bold text-rose-200 leading-tight">20 / 20</div>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-amber-700/50"></div>
+
+      <div class="flex items-center gap-1.5" title="Aether Mana">
+        <div class="w-7 h-7 rounded-xl bg-sky-500/30 border border-sky-400/60 flex items-center justify-center text-sky-300 text-sm shadow-inner">
+          💎
+        </div>
+        <div>
+          <div class="text-[9px] uppercase tracking-wider text-amber-200/70 leading-none hidden md:block">Mana</div>
+          <div id="hudMana" class="text-xs sm:text-sm font-bold text-sky-200 leading-tight">260</div>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-amber-700/50 hidden sm:block"></div>
+
+      <button id="btnOpenResearchTop" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 transition cursor-pointer" title="Academy Research">
+        <span class="text-xs">⭐</span>
+        <span id="hudStars" class="text-xs font-bold">0</span>
+      </button>
+    </div>
+
+    <!-- Center: Stage, Wave Counter, Next-Wave Preview & Launch Button -->
+    <div class="fantasy-panel rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2.5 sm:gap-3.5 pointer-events-auto">
+      <div>
+        <div id="hudStageLabel" class="text-[9px] uppercase tracking-wider text-amber-300 font-bold leading-none">Stage 1: Sunlit Meadow</div>
+        <div id="hudWave" class="font-fantasy text-xs sm:text-sm font-extrabold text-amber-100 leading-tight">Wave 1 / 10</div>
+      </div>
+
+      <!-- Next Wave Telegraph -->
+      <div id="nextWavePreview" class="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-stone-950/75 border border-amber-700/45 text-[11px] text-amber-100" title="Upcoming Wave Enemies">
+        <span class="text-amber-300/80 font-semibold">Next:</span>
+        <span id="nextWaveIcons" class="flex items-center gap-1.5 font-bold">👺×7 🦇×3</span>
+      </div>
+
+      <button id="btnNextWave" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 border border-yellow-200/70 text-stone-950 font-extrabold text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span id="btnNextWaveLabel">Start Wave 1</span>
+      </button>
+    </div>
+
+    <!-- Right: Speed, Pause, Audio, Combos & Stages -->
+    <div class="fantasy-panel rounded-2xl px-2 py-1.5 sm:px-2.5 sm:py-2 flex items-center gap-1.5 pointer-events-auto">
+      <button id="btnSpeed" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-600/50 text-xs font-extrabold text-amber-300 transition cursor-pointer" title="Toggle Speed (1x / 2x)">
+        1x
+      </button>
+      <button id="btnPause" class="p-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-600/50 text-amber-100 transition cursor-pointer" title="Pause / Resume">
+        <svg id="iconPause" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        <svg id="iconPlay" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button id="btnAudio" class="p-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-600/50 text-amber-300 transition cursor-pointer" title="Toggle Sound">
+        <svg id="iconSoundOn" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <svg id="iconSoundOff" class="w-4 h-4 hidden text-stone-400" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+      </button>
+      <button id="btnCodex" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-sky-500/50 text-sky-300 text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="Elemental Combos & Bestiary">
+        <span>📖</span>
+        <span class="hidden md:inline">Combos</span>
+      </button>
+      <button id="btnStages" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-500/50 text-amber-300 text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="Stages & Academy Research">
+        <span>🏰</span>
+        <span class="hidden md:inline">Stages</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- BOSS HEALTH BAR BANNER -->
+  <div id="bossBarContainer" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-md hidden pointer-events-none">
+    <div class="fantasy-panel rounded-2xl px-3.5 py-2 border-2 border-rose-500 shadow-lg">
+      <div class="flex items-center justify-between text-xs font-fantasy font-extrabold text-amber-200 mb-1">
+        <span id="bossName">👹 Ogre Warlord</span>
+        <span id="bossHpText">1650 / 1650</span>
+      </div>
+      <div class="w-full h-3 rounded-full bg-stone-950 overflow-hidden border border-rose-400/50">
+        <div id="bossHpFill" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-100" style="width: 100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TARGETING / RALLY INSTRUCTION BANNER -->
+  <div id="modeBanner" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 hidden fantasy-card rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold text-amber-200 flex items-center gap-2 shadow-xl">
+    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+    <span id="modeBannerText">Tap along the dirt road to station Stone Golems</span>
+    <button id="btnCancelMode" class="ml-1 px-2 py-0.5 rounded-full bg-stone-800 text-amber-100 hover:bg-stone-700 text-xs cursor-pointer">Cancel</button>
+  </div>
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toastBanner" class="fixed top-28 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300 fantasy-panel rounded-full px-4 py-1.5 text-xs font-bold text-amber-200">
+    Wave Incoming!
+  </div>
+
+  <!-- SMART FLOATING TOWER INSPECTOR & UPGRADE CARD (Never blocks adjacent plots) -->
+  <aside id="upgradeCard" class="fixed z-20 w-72 sm:w-80 fantasy-card rounded-2xl p-3.5 hidden">
+    <div class="flex items-center justify-between gap-2 border-b border-amber-700/50 pb-2">
+      <div class="flex items-center gap-2">
+        <div id="upgIcon" class="w-9 h-9 rounded-xl bg-stone-900 border-2 border-amber-500/60 flex items-center justify-center text-lg">🔥</div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h3 id="upgName" class="font-fantasy text-sm font-extrabold text-amber-200">Pyre Mortar</h3>
+            <span id="upgTierBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/50 text-amber-200">Tier 1</span>
+          </div>
+          <p id="upgSubtitle" class="text-[11px] text-amber-100/70">AOE Splash &amp; Burn</p>
+        </div>
+      </div>
+      <button id="btnCloseUpgrade" class="p-1.5 rounded-lg text-amber-200/70 hover:text-white hover:bg-stone-800 cursor-pointer" title="Close">✕</button>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="grid grid-cols-3 gap-1.5 my-2 text-center">
+      <div class="bg-stone-950/70 rounded-xl py-1 px-1.5 border border-amber-800/40">
+        <div class="text-[9px] uppercase text-amber-200/60">Power</div>
+        <div id="statPrimary" class="text-xs font-bold text-amber-50">28 DMG</div>
+      </div>
+      <div class="bg-stone-950/70 rounded-xl py-1 px-1.5 border border-amber-800/40">
+        <div id="statSecondaryLabel" class="text-[9px] uppercase text-amber-200/60">Cadence</div>
+        <div id="statSecondary" class="text-xs font-bold text-amber-50">1.55s</div>
+      </div>
+      <div class="bg-stone-950/70 rounded-xl py-1 px-1.5 border border-amber-800/40">
+        <div class="text-[9px] uppercase text-amber-200/60">Radius</div>
+        <div id="statRange" class="text-xs font-bold text-sky-300">132px</div>
+      </div>
+    </div>
+
+    <!-- Target Priority Toggle -->
+    <div id="priorityRow" class="flex items-center justify-between bg-stone-950/65 rounded-xl px-2.5 py-1.5 border border-amber-800/40 mb-2">
+      <span class="text-[11px] text-amber-100/80 font-semibold">Target Priority:</span>
+      <button id="btnCyclePriority" class="px-2.5 py-0.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 text-xs font-bold cursor-pointer">
+        Cluster
+      </button>
+    </div>
+
+    <!-- Next Tier Perk -->
+    <div id="upgNextPerk" class="text-[11px] text-amber-100 bg-amber-950/50 border border-amber-600/35 rounded-xl px-2.5 py-1.5 mb-2.5 leading-snug">
+      Tier 2: +25% damage, +15px range.
+    </div>
+
+    <!-- Upgrade / Rally / Salvage Actions -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnUpgradeTower" class="flex-1 py-2 px-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 disabled:opacity-45 disabled:pointer-events-none border border-yellow-200/60 text-stone-950 font-extrabold text-xs transition flex items-center justify-center gap-1 cursor-pointer">
+        <span>Upgrade</span>
+        <span id="upgCostText" class="px-1.5 py-0.5 rounded bg-stone-950/20 text-[11px]">85</span>
+      </button>
+
+      <button id="btnRallyGolems" class="hidden py-2 px-2.5 rounded-xl bg-amber-600/30 hover:bg-amber-600/45 border border-amber-400/60 text-amber-200 font-bold text-xs transition cursor-pointer" title="Reposition Stone Golems">
+        🚩 Rally
+      </button>
+
+      <button id="btnSellTower" class="py-2 px-2.5 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-400/50 text-rose-200 font-bold text-xs transition cursor-pointer" title="Salvage (75% Refund)">
+        +<span id="sellRefundText">75</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- BOTTOM-RIGHT COMPACT ARCHMAGE SPELL BAR [Q] [W] [E] -->
+  <div class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-center gap-2 pointer-events-auto">
+    <!-- Spell Q: Astral Meteor -->
+    <button id="spellMeteor" data-spell="meteor" class="spell-btn fantasy-panel relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center overflow-hidden cursor-pointer" title="[Q] Astral Meteor: Target road for 145 AOE DMG">
+      <span class="hidden sm:block absolute top-0.5 left-1.5 text-[9px] font-bold text-amber-300/80">Q</span>
+      <span class="text-lg sm:text-xl leading-none">☄️</span>
+      <span class="text-[9px] font-bold text-orange-300 mt-0.5">Meteor</span>
+      <div id="cdMeteorOverlay" class="absolute inset-0 bg-stone-950/85 hidden items-center justify-center text-xs font-extrabold text-amber-300">24s</div>
+    </button>
+
+    <!-- Spell W: Arcane Haste -->
+    <button id="spellHaste" data-spell="haste" class="spell-btn fantasy-panel relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center overflow-hidden cursor-pointer" title="[W] Arcane Haste: +45% attack speed for all towers (6s)">
+      <span class="hidden sm:block absolute top-0.5 left-1.5 text-[9px] font-bold text-amber-300/80">W</span>
+      <span class="text-lg sm:text-xl leading-none">⚡</span>
+      <span class="text-[9px] font-bold text-amber-300 mt-0.5">Haste</span>
+      <div id="cdHasteOverlay" class="absolute inset-0 bg-stone-950/85 hidden items-center justify-center text-xs font-extrabold text-amber-300">28s</div>
+    </button>
+
+    <!-- Spell E: Chrono Freeze -->
+    <button id="spellFreeze" data-spell="freeze" class="spell-btn fantasy-panel relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center overflow-hidden cursor-pointer" title="[E] Chrono Freeze: Freeze all enemies solid (3.0s)">
+      <span class="hidden sm:block absolute top-0.5 left-1.5 text-[9px] font-bold text-amber-300/80">E</span>
+      <span class="text-lg sm:text-xl leading-none">❄️</span>
+      <span class="text-[9px] font-bold text-sky-300 mt-0.5">Freeze</span>
+      <div id="cdFreezeOverlay" class="absolute inset-0 bg-stone-950/85 hidden items-center justify-center text-xs font-extrabold text-amber-300">32s</div>
+    </button>
+  </div>
+
+  <!-- TITLE / STAGE SELECT & ACADEMY RESEARCH MODAL -->
+  <div id="stageModal" class="fixed inset-0 z-40 bg-stone-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="fantasy-card rounded-3xl max-w-3xl w-full p-5 sm:p-7 shadow-2xl my-auto">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-700/50 pb-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[11px] font-bold uppercase tracking-wider">
+            Magic Academy Tower Defense
+          </div>
+          <h1 class="font-fantasy text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-300 mt-1">
+            Astral Bastion
+          </h1>
+          <p class="text-xs text-amber-100/75 mt-0.5">Tap any earthen build plot on the meadow to open the locked 4-Element Radial Ring.</p>
+        </div>
+        <div class="flex items-center gap-2 bg-stone-950/80 border border-amber-500/50 rounded-2xl px-3.5 py-2 self-start sm:self-auto">
+          <span class="text-lg">⭐</span>
+          <div>
+            <div class="text-[10px] uppercase text-amber-200/70 leading-none">Available Stars</div>
+            <div id="modalStarBalance" class="text-sm sm:text-base font-extrabold text-amber-300">0 ⭐</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage Selection Cards -->
+      <div class="mt-4">
+        <h2 class="font-fantasy text-xs sm:text-sm uppercase tracking-wider text-amber-200 font-bold mb-2.5">Select Battlefield</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Stage 1 -->
+          <div class="rounded-2xl bg-stone-900/90 border-2 border-amber-500/70 p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Stage I</span>
+                <span id="stage1StarsBadge" class="text-sm">☆☆☆</span>
+              </div>
+              <h3 class="font-fantasy text-base sm:text-lg font-extrabold text-white mt-0.5">Sunlit Academy Meadow</h3>
+              <p class="text-xs text-amber-100/70 mt-1 leading-relaxed">
+                Winding sandy roads through lush academy grasslands leading to the Courtyard Gatehouse.
+              </p>
+            </div>
+            <button id="btnPlayStage1" class="mt-4 w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:brightness-110 border border-yellow-200/60 text-stone-950 font-fantasy font-extrabold text-xs sm:text-sm shadow-md cursor-pointer">
+              Defend Stage 1
+            </button>
+          </div>
+
+          <!-- Stage 2 -->
+          <div class="rounded-2xl bg-stone-900/90 border-2 border-emerald-500/50 p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">Stage II</span>
+                <span id="stage2StarsBadge" class="text-sm">☆☆☆</span>
+              </div>
+              <h3 class="font-fantasy text-base sm:text-lg font-extrabold text-white mt-0.5">Emerald Forest Crossroads</h3>
+              <p class="text-xs text-amber-100/70 mt-1 leading-relaxed">
+                Two ancient forest trails converge before the Inner Sanctum Bridge. Watch both flanks!
+              </p>
+            </div>
+            <button id="btnPlayStage2" class="mt-4 w-full py-2.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:brightness-110 border border-emerald-200/60 text-stone-950 font-fantasy font-extrabold text-xs sm:text-sm shadow-md cursor-pointer">
+              Defend Stage 2
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Persistent Academy Research Upgrades -->
+      <div class="mt-5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="font-fantasy text-xs sm:text-sm uppercase tracking-wider text-amber-300 font-bold">Academy Research (Permanent Upgrades)</h2>
+          <button id="btnResetResearch" class="text-[11px] text-amber-200/70 hover:text-amber-300 underline cursor-pointer">Refund Stars</button>
+        </div>
+        <div id="researchGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ELEMENTAL COMBOS & BESTIARY GRIMOIRE MODAL -->
+  <div id="codexModal" class="fixed inset-0 z-40 bg-stone-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="fantasy-card rounded-3xl max-w-2xl w-full max-h-[86vh] overflow-y-auto p-5 sm:p-6">
+      <div class="flex items-center justify-between border-b border-amber-700/50 pb-3">
+        <h2 class="font-fantasy text-lg sm:text-xl font-extrabold text-amber-300">Academy Elemental Grimoire</h2>
+        <button id="btnCloseCodex" class="p-1.5 rounded-lg bg-stone-800 text-amber-200 hover:text-white cursor-pointer">✕</button>
+      </div>
+
+      <h3 class="font-fantasy text-xs uppercase tracking-wider text-sky-300 font-bold mt-4 mb-2">Elemental Combo Reactions</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div class="bg-stone-900/90 p-3 rounded-xl border border-sky-400/45">
+          <div class="font-bold text-sky-300">💧 Water + 🌪️ Air = SHATTER!</div>
+          <p class="text-amber-100/75 mt-1">Gale Bastion wind bolts deal <strong class="text-white">1.5x Critical Damage</strong> to chilled enemies with an ice-shard burst.</p>
+        </div>
+        <div class="bg-stone-900/90 p-3 rounded-xl border border-orange-400/45">
+          <div class="font-bold text-orange-300">🔥 Fire + 🌪️ Air = WILDFIRE!</div>
+          <p class="text-amber-100/75 mt-1">Tempest Gusts hitting burning foes spread active <strong class="text-white">Burn DoT</strong> to nearby enemies within 60px.</p>
+        </div>
+        <div class="bg-stone-900/90 p-3 rounded-xl border border-rose-400/45">
+          <div class="font-bold text-rose-300">💧 Water + 🔥 Fire = THERMAL SHOCK!</div>
+          <p class="text-amber-100/75 mt-1">Pyre Mortar fireballs hitting chilled foes cause a steam blast that <strong class="text-white">stuns for 0.45s</strong> &amp; strips armor.</p>
+        </div>
+        <div class="bg-stone-900/90 p-3 rounded-xl border border-amber-400/45">
+          <div class="font-bold text-amber-300">🪨 Earth + 💧 Water = STONE WARD!</div>
+          <p class="text-amber-100/75 mt-1">Runic Stone Golems blocking chilled enemies regenerate HP <strong class="text-white">2x faster</strong> even in combat.</p>
+        </div>
+      </div>
+
+      <h3 class="font-fantasy text-xs uppercase tracking-wider text-amber-300 font-bold mt-5 mb-2">Rift Bestiary</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-amber-100/85">
+        <div class="bg-stone-900/80 p-2.5 rounded-xl border border-amber-800/40">
+          <span class="font-bold text-lime-300">👺 Forest Goblin:</span> Fast green swarmer; easily mowed down by Pyre Mortars.
+        </div>
+        <div class="bg-stone-900/80 p-2.5 rounded-xl border border-amber-800/40">
+          <span class="font-bold text-purple-300">🦇 Cave Bat:</span> Swift winged flyer; snipe with Gale Bastions &amp; Frost Obelisks.
+        </div>
+        <div class="bg-stone-900/80 p-2.5 rounded-xl border border-amber-800/40">
+          <span class="font-bold text-slate-200">🛡️ Iron-Helm Orc:</span> Heavy armor (30%); melt with Burn &amp; Thermal Shock.
+        </div>
+        <div class="bg-stone-900/80 p-2.5 rounded-xl border border-amber-800/40">
+          <span class="font-bold text-emerald-300">💀 Bone Summoner:</span> Raises mini-skeletons along the road until defeated.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY / DEFEAT END MODAL -->
+  <div id="endModal" class="fixed inset-0 z-40 bg-stone-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="fantasy-card rounded-3xl max-w-md w-full p-6 sm:p-8 text-center">
+      <div id="endStars" class="text-3xl sm:text-4xl mb-2">⭐⭐⭐</div>
+      <h2 id="endTitle" class="font-fantasy text-2xl sm:text-3xl font-extrabold text-amber-300">Academy Saved!</h2>
+      <p id="endSubtitle" class="text-xs sm:text-sm text-amber-100/85 mt-2">The invading horde has been driven back.</p>
+
+      <div class="grid grid-cols-2 gap-3 my-5">
+        <div class="bg-stone-950/75 rounded-2xl p-3 border border-amber-800/45">
+          <div class="text-[11px] text-amber-200/65 uppercase">Sanctuary HP</div>
+          <div id="endLivesStat" class="text-lg font-bold text-rose-300 mt-0.5">20 / 20</div>
+        </div>
+        <div class="bg-stone-950/75 rounded-2xl p-3 border border-amber-800/45">
+          <div class="text-[11px] text-amber-200/65 uppercase">Foes Defeated</div>
+          <div id="endKillsStat" class="text-lg font-bold text-sky-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="btnReplay" class="flex-1 py-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-600/50 text-amber-100 font-bold text-xs sm:text-sm cursor-pointer">
+          Replay Stage
+        </button>
+        <button id="btnNextStage" class="flex-1 py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:brightness-110 border border-yellow-200/60 text-stone-950 font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer">
+          Stages &amp; Research
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * ASTRAL BASTION: ACADEMY DEFENSE (2.5D Cartoon Fantasy Edition)
+ * - Sunlit Meadow & Forest Crossroads with smooth organic winding dirt roads,
+ *   serrated overhanging grass borders, bushes, stones & wooden rope fences.
+ * - 2.5D Sculpted Towers with bold dark ink outlines & glowing base auras.
+ * - LOCKED, ZERO-MOVEMENT Radial Build Menu (Top=Fire, Right=Air, Bottom=Water, Left=Earth).
+ * - Full Elemental Combos, Active Archmage Spells, Bosses & Academy Research.
+ * ============================================================================
+ */
+(() => {
+  'use strict';
+
+  // --------------------------------------------------------------------------
+  // 1. SYNTHESIZED WEB AUDIO SOUND ENGINE
+  // --------------------------------------------------------------------------
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+    playTone(type, f1, f2, dur, vol = 0.11, delay = 0) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, now);
+        if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    }
+    playBuild() {
+      this.playTone('triangle', 320, 620, 0.16, 0.13);
+      this.playTone('sine', 620, 920, 0.20, 0.09, 0.06);
+    }
+    playUpgrade() {
+      this.playTone('sine', 440, 660, 0.14, 0.12);
+      this.playTone('triangle', 660, 990, 0.22, 0.13, 0.08);
+    }
+    playSell() { this.playTone('sawtooth', 320, 140, 0.18, 0.08); }
+    playFireShoot() { this.playTone('sawtooth', 210, 88, 0.14, 0.05); }
+    playFireBoom() { this.playTone('triangle', 145, 40, 0.24, 0.10); }
+    playAirShoot(gust = false) {
+      if (gust) this.playTone('sine', 780, 310, 0.20, 0.09);
+      else this.playTone('sine', 640, 920, 0.07, 0.04);
+    }
+    playWaterShoot() { this.playTone('sine', 520, 350, 0.12, 0.05); }
+    playEarthHit() { this.playTone('triangle', 110, 52, 0.11, 0.07); }
+    playCombo() {
+      this.playTone('sine', 587.33, 880, 0.15, 0.11);
+      this.playTone('triangle', 880, 1174.66, 0.22, 0.10, 0.06);
+    }
+    playSpell() {
+      this.playTone('sawtooth', 260, 740, 0.28, 0.12);
+      this.playTone('sine', 520, 1040, 0.32, 0.11, 0.05);
+    }
+    playWaveHorn() {
+      this.playTone('sawtooth', 146.83, 146.83, 0.42, 0.09);
+      this.playTone('triangle', 220.0, 220.0, 0.50, 0.10, 0.11);
+    }
+    playLeak() { this.playTone('sawtooth', 160, 72, 0.34, 0.15); }
+    playVictory() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.playTone('triangle', n, n, 0.35, 0.13, i * 0.11));
+    }
+    playDefeat() {
+      [329.63, 293.66, 246.94, 196.0].forEach((n, i) => this.playTone('sawtooth', n, n * 0.95, 0.36, 0.10, i * 0.15));
+    }
+  }
+  const sfx = new SoundEngine();
+
+  // --------------------------------------------------------------------------
+  // 2. PERSISTENT PROGRESSION & ACADEMY RESEARCH (localStorage)
+  // --------------------------------------------------------------------------
+  const STORAGE_KEY = 'astral_bastion_25d_save_v1';
+  const RESEARCH_DEFS = [
+    { key: 'treasury', name: 'Astral Treasury', icon: '💎', maxRank: 3, costPerRank: [2, 3, 4], desc: '+40 Starting Aether Mana per rank.' },
+    { key: 'fortification', name: 'Runic Fortification', icon: '🛡️', maxRank: 3, costPerRank: [2, 3, 4], desc: '+25% Stone Golem HP & +5% Armor per rank.' },
+    { key: 'resonance', name: 'Elemental Resonance', icon: '✨', maxRank: 3, costPerRank: [2, 3, 4], desc: '+25% Elemental Combo reaction damage per rank.' },
+    { key: 'mastery', name: 'Archmage Mastery', icon: '📜', maxRank: 3, costPerRank: [2, 3, 4], desc: '-15% Active Spell cooldowns per rank.' }
+  ];
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          starsEarned: parsed.starsEarned || { 1: 0, 2: 0 },
+          research: Object.assign({ treasury: 0, fortification: 0, resonance: 0, mastery: 0 }, parsed.research || {})
+        };
+      }
+    } catch (e) {}
+    return {
+      starsEarned: { 1: 0, 2: 0 },
+      research: { treasury: 0, fortification: 0, resonance: 0, mastery: 0 }
+    };
+  }
+
+  let saveData = loadProgress();
+  function persistProgress() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
+  }
+  function getTotalStarsEarned() {
+    return (saveData.starsEarned[1] || 0) + (saveData.starsEarned[2] || 0);
+  }
+  function getSpentStars() {
+    let spent = 0;
+    RESEARCH_DEFS.forEach(r => {
+      const rank = saveData.research[r.key] || 0;
+      for (let i = 0; i < rank; i++) spent += r.costPerRank[i];
+    });
+    return spent;
+  }
+  function getAvailableStars() {
+    return Math.max(0, getTotalStarsEarned() - getSpentStars());
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. ORGANIC CATMULL-ROM CURVED ROADS & 2.5D STAGE DEFINITIONS (1280 x 760)
+  // --------------------------------------------------------------------------
+  const WORLD_W = 1280;
+  const WORLD_H = 760;
+
+  // Generates a smooth, graceful winding curve through control points (no boxy Pac-Man corners!)
+  function buildSmoothSplinePath(controlPts, samplesPerSeg = 26) {
+    const pts = [];
+    const n = controlPts.length;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = controlPts[Math.max(0, i - 1)];
+      const p1 = controlPts[i];
+      const p2 = controlPts[i + 1];
+      const p3 = controlPts[Math.min(n - 1, i + 2)];
+
+      const steps = i === n - 2 ? samplesPerSeg : samplesPerSeg - 1;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / samplesPerSeg;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const x = 0.5 * (
+          (2 * p1.x) +
+          (-p0.x + p2.x) * t +
+          (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+          (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3
+        );
+        const y = 0.5 * (
+          (2 * p1.y) +
+          (-p0.y + p2.y) * t +
+          (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+          (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3
+        );
+        pts.push({ x, y });
+      }
+    }
+
+    const segments = [];
+    let totalLen = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      segments.push({ a, b, len, startDist: totalLen });
+      totalLen += len;
+    }
+
+    // Precompute decorative pebbles & serrated grass tufts along road edges
+    const pebbles = [];
+    const edgeTufts = [];
+    for (let d = 22; d < totalLen - 22; d += 18) {
+      const pos = sampleSplineAtDist(segments, totalLen, pts, d);
+      const perp = pos.angle + Math.PI * 0.5;
+      if (Math.floor(d / 18) % 2 === 0) {
+        const off = ((Math.sin(d * 0.17) * 0.65)) * 18;
+        pebbles.push({
+          x: pos.x + Math.cos(perp) * off,
+          y: pos.y + Math.sin(perp) * off,
+          rx: 4 + (Math.abs(Math.cos(d)) * 4),
+          ry: 2.5 + (Math.abs(Math.sin(d)) * 2.5),
+          rot: pos.angle
+        });
+      }
+      // Serrated overhanging grass tufts on both road banks
+      [-31, 31].forEach(side => {
+        edgeTufts.push({
+          x: pos.x + Math.cos(perp) * side,
+          y: pos.y + Math.sin(perp) * side,
+          angle: perp + (side > 0 ? Math.PI : 0)
+        });
+      });
+    }
+
+    return { waypoints: pts, segments, totalLen, pebbles, edgeTufts };
+  }
+
+  function sampleSplineAtDist(segments, totalLen, waypoints, dist) {
+    const clamped = Math.max(0, Math.min(totalLen, dist));
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      if (clamped <= seg.startDist + seg.len || i === segments.length - 1) {
+        const t = seg.len > 0 ? (clamped - seg.startDist) / seg.len : 0;
+        return {
+          x: seg.a.x + (seg.b.x - seg.a.x) * t,
+          y: seg.a.y + (seg.b.y - seg.a.y) * t,
+          angle: Math.atan2(seg.b.y - seg.a.y, seg.b.x - seg.a.x)
+        };
+      }
+    }
+    return { x: waypoints[0].x, y: waypoints[0].y, angle: 0 };
+  }
+
+  function getPointAtDistance(pathObj, dist) {
+    return sampleSplineAtDist(pathObj.segments, pathObj.totalLen, pathObj.waypoints, dist);
+  }
+
+  function getClosestPointOnStagePaths(stageCfg, px, py) {
+    let bestDist = Infinity;
+    let bestPoint = { x: px, y: py, pathDist: 0, distFromQuery: Infinity };
+    stageCfg.paths.forEach((pathObj, pathIdx) => {
+      for (const seg of pathObj.segments) {
+        const dx = seg.b.x - seg.a.x;
+        const dy = seg.b.y - seg.a.y;
+        const lenSq = dx * dx + dy * dy;
+        let t = lenSq > 0 ? ((px - seg.a.x) * dx + (py - seg.a.y) * dy) / lenSq : 0;
+        t = Math.max(0, Math.min(1, t));
+        const cx = seg.a.x + t * dx;
+        const cy = seg.a.y + t * dy;
+        const d = Math.hypot(px - cx, py - cy);
+        if (d < bestDist) {
+          bestDist = d;
+          bestPoint = { x: cx, y: cy, pathIdx, pathDist: seg.startDist + t * seg.len, distFromQuery: d };
+        }
+      }
+    });
+    return bestPoint;
+  }
+
+  const STAGE_CONFIGS = {
+    1: {
+      id: 1,
+      title: 'Stage 1: Sunlit Meadow',
+      fullName: 'Sunlit Academy Meadow',
+      theme: 'meadow',
+      sanctuary: { x: 1165, y: 475 },
+      portals: [{ x: 105, y: 185 }],
+      paths: [
+        // Sweeping Kingdom Rush style U-bends and S-curves
+        buildSmoothSplinePath([
+          { x: 105, y: 185 },
+          { x: 255, y: 205 },
+          { x: 265, y: 470 },
+          { x: 425, y: 585 },
+          { x: 565, y: 460 },
+          { x: 575, y: 215 },
+          { x: 750, y: 145 },
+          { x: 905, y: 245 },
+          { x: 905, y: 505 },
+          { x: 1045, y: 540 },
+          { x: 1165, y: 475 }
+        ])
+      ],
+      pedestals: [
+        { id: 0, x: 175, y: 340 },
+        { id: 1, x: 410, y: 315 },
+        { id: 2, x: 415, y: 455 },
+        { id: 3, x: 315, y: 635 },
+        { id: 4, x: 660, y: 350 },
+        { id: 5, x: 745, y: 260 },
+        { id: 6, x: 755, y: 495 },
+        { id: 7, x: 890, y: 120 },
+        { id: 8, x: 1015, y: 350 },
+        { id: 9, x: 1020, y: 635 }
+      ],
+      props: [
+        { type: 'bush', x: 75, y: 315, s: 1.1 },
+        { type: 'bush', x: 110, y: 575, s: 1.25 },
+        { type: 'bush', x: 175, y: 615, s: 0.95 },
+        { type: 'bush', x: 490, y: 110, s: 1.15 },
+        { type: 'bush', x: 1125, y: 155, s: 1.2 },
+        { type: 'bush', x: 1205, y: 265, s: 1.0 },
+        { type: 'bush', x: 1195, y: 645, s: 1.15 },
+        { type: 'stones', x: 365, y: 125 },
+        { type: 'stones', x: 635, y: 615 },
+        { type: 'stones', x: 1015, y: 205 },
+        { type: 'fence', x: 215, y: 695 },
+        { type: 'fence', x: 475, y: 695 },
+        { type: 'fence', x: 825, y: 695 }
+      ]
+    },
+    2: {
+      id: 2,
+      title: 'Stage 2: Forest Crossroads',
+      fullName: 'Emerald Forest Crossroads',
+      theme: 'forest',
+      sanctuary: { x: 1165, y: 390 },
+      portals: [
+        { x: 105, y: 175 },
+        { x: 105, y: 595 }
+      ],
+      paths: [
+        buildSmoothSplinePath([
+          { x: 105, y: 175 },
+          { x: 310, y: 155 },
+          { x: 475, y: 285 },
+          { x: 725, y: 335 },
+          { x: 945, y: 390 },
+          { x: 1165, y: 390 }
+        ]),
+        buildSmoothSplinePath([
+          { x: 105, y: 595 },
+          { x: 310, y: 615 },
+          { x: 475, y: 485 },
+          { x: 725, y: 435 },
+          { x: 945, y: 390 },
+          { x: 1165, y: 390 }
+        ])
+      ],
+      pedestals: [
+        { id: 0, x: 245, y: 265 },
+        { id: 1, x: 245, y: 505 },
+        { id: 2, x: 375, y: 385 },
+        { id: 3, x: 545, y: 185 },
+        { id: 4, x: 545, y: 585 },
+        { id: 5, x: 615, y: 385 },
+        { id: 6, x: 815, y: 255 },
+        { id: 7, x: 815, y: 515 },
+        { id: 8, x: 995, y: 285 },
+        { id: 9, x: 995, y: 495 }
+      ],
+      props: [
+        { type: 'bush', x: 85, y: 385, s: 1.2 },
+        { type: 'bush', x: 175, y: 385, s: 0.95 },
+        { type: 'bush', x: 425, y: 105, s: 1.1 },
+        { type: 'bush', x: 725, y: 115, s: 1.2 },
+        { type: 'bush', x: 425, y: 665, s: 1.1 },
+        { type: 'bush', x: 725, y: 655, s: 1.2 },
+        { type: 'bush', x: 1145, y: 185, s: 1.15 },
+        { type: 'bush', x: 1145, y: 595, s: 1.15 },
+        { type: 'stones', x: 655, y: 225 },
+        { type: 'stones', x: 655, y: 545 },
+        { type: 'fence', x: 215, y: 695 },
+        { type: 'fence', x: 565, y: 695 },
+        { type: 'fence', x: 915, y: 695 }
+      ]
+    }
+  };
+
+  // --------------------------------------------------------------------------
+  // 4. ELEMENTAL TOWER CONFIGS & SPELL DEFINITIONS
+  // --------------------------------------------------------------------------
+  const TOWER_CONFIGS = {
+    fire: {
+      key: 'fire',
+      name: 'Pyre Mortar',
+      icon: '🔥',
+      role: 'AOE Splash + Burn',
+      color: '#ef4444',
+      auraColor: 'rgba(239, 68, 68, 0.42)',
+      cost: 100,
+      range: 135,
+      fireRate: 1.55,
+      damage: 28,
+      splashRadius: 66,
+      burnDps: 12,
+      burnDuration: 3.0,
+      defaultPriority: 'Cluster',
+      tierPerks: [
+        '',
+        'Tier 2: +25% Splash & Burn DMG, +15px Range, spiked iron mortar rim.',
+        'Tier 3: Hellfire Cauldron — impacts leave a 2.0s burning lava pool.'
+      ]
+    },
+    air: {
+      key: 'air',
+      name: 'Gale Bastion',
+      icon: '🌪️',
+      role: 'Sniper + Gust Knockback',
+      color: '#f59e0b',
+      auraColor: 'rgba(250, 204, 21, 0.42)',
+      cost: 90,
+      range: 180,
+      fireRate: 0.45,
+      damage: 18,
+      gustEvery: 5,
+      knockbackPx: 18,
+      defaultPriority: 'First',
+      tierPerks: [
+        '',
+        'Tier 2: +25% Wind Bolt DMG, +15px Range, twin golden wing-crests.',
+        'Tier 3: Sky Sovereign — wind bolts ricochet to 1 nearby enemy.'
+      ]
+    },
+    water: {
+      key: 'water',
+      name: 'Frost Obelisk',
+      icon: '💧',
+      role: 'Ranged Chill Slow',
+      color: '#38bdf8',
+      auraColor: 'rgba(56, 189, 248, 0.45)',
+      cost: 85,
+      range: 145,
+      fireRate: 1.18,
+      damage: 14,
+      splashRadius: 36,
+      slowPct: 0.40,
+      slowDuration: 2.5,
+      defaultPriority: 'First',
+      tierPerks: [
+        '',
+        'Tier 2: +25% Frost DMG, +15px Range, larger ice crystal clusters.',
+        'Tier 3: Glacial Crown — 55% slow & chilled foes take +25% damage.'
+      ]
+    },
+    earth: {
+      key: 'earth',
+      name: 'Runic Monolith',
+      icon: '🪨',
+      role: 'Golem Defenders',
+      color: '#a855f7',
+      auraColor: 'rgba(168, 85, 247, 0.42)',
+      cost: 110,
+      range: 125,
+      fireRate: 1.35,
+      golemHp: 185,
+      golemDmg: 13,
+      golemArmor: 0.15,
+      golemCount: 2,
+      defaultPriority: 'Block',
+      tierPerks: [
+        '',
+        'Tier 2: +25% Golem HP & Hammer DMG, +15px Rally Range, rune shields.',
+        'Tier 3: Triad Monolith — summons 3 Runic Stone Golems onto the road.'
+      ]
+    }
+  };
+
+  // LOCKED CARDINAL RADIAL SLOTS (NEVER MOVE OR SHIFT!)
+  // Top = Fire, Right = Air, Bottom = Water, Left = Earth
+  const LOCKED_RADIAL_SLOTS = [
+    { key: 'fire',  dx: 0,   dy: -68 },
+    { key: 'air',   dx: 72,  dy: 0   },
+    { key: 'water', dx: 0,   dy: 68  },
+    { key: 'earth', dx: -72, dy: 0   }
+  ];
+
+  const PRIORITIES = ['First', 'Strongest', 'Cluster'];
+
+  const SPELL_CONFIGS = {
+    meteor: { key: 'meteor', name: 'Astral Meteor', cooldown: 24, radius: 85, damage: 145 },
+    haste:  { key: 'haste',  name: 'Arcane Haste',  cooldown: 28, duration: 6.0 },
+    freeze: { key: 'freeze', name: 'Chrono Freeze', cooldown: 32, duration: 3.0 }
+  };
+
+  // --------------------------------------------------------------------------
+  // 5. CARTOON FANTASY ENEMIES & 10-WAVE PROGRESSION
+  // --------------------------------------------------------------------------
+  const ENEMY_TYPES = {
+    goblin: {
+      name: 'Forest Goblin',
+      emoji: '👺',
+      hp: 62,
+      speed: 82,
+      armor: 0,
+      reward: 12,
+      livesCost: 1,
+      radius: 14,
+      color: '#65a30d'
+    },
+    bat: {
+      name: 'Cave Bat',
+      emoji: '🦇',
+      hp: 78,
+      speed: 96,
+      armor: 0,
+      reward: 14,
+      livesCost: 1,
+      radius: 14,
+      color: '#7e22ce',
+      isFlying: true
+    },
+    orc: {
+      name: 'Iron-Helm Orc',
+      emoji: '🛡️',
+      hp: 340,
+      speed: 36,
+      armor: 0.30,
+      reward: 28,
+      livesCost: 2,
+      radius: 19,
+      color: '#4d7c0f'
+    },
+    necromancer: {
+      name: 'Bone Summoner',
+      emoji: '💀',
+      hp: 210,
+      speed: 46,
+      armor: 0.10,
+      reward: 32,
+      livesCost: 2,
+      radius: 16,
+      color: '#e2e8f0',
+      summonCooldown: 5.8
+    },
+    skeleton: {
+      name: 'Risen Skeleton',
+      emoji: '☠️',
+      hp: 45,
+      speed: 74,
+      armor: 0,
+      reward: 6,
+      livesCost: 1,
+      radius: 11,
+      color: '#cbd5e1'
+    },
+    warlord: {
+      name: 'Ogre Warlord',
+      emoji: '👹',
+      hp: 1650,
+      speed: 30,
+      armor: 0.25,
+      reward: 140,
+      livesCost: 5,
+      radius: 28,
+      color: '#b91c1c',
+      isBoss: true
+    }
+  };
+
+  const WAVES = [
+    [{ type: 'goblin', count: 7, interval: 1.15 }, { type: 'bat', count: 3, interval: 1.3 }],
+    [{ type: 'bat', count: 6, interval: 1.05 }, { type: 'goblin', count: 8, interval: 0.85 }],
+    [{ type: 'goblin', count: 7, interval: 1.0 }, { type: 'orc', count: 2, interval: 2.5 }, { type: 'bat', count: 5, interval: 0.9 }],
+    [{ type: 'goblin', count: 8, interval: 0.8 }, { type: 'necromancer', count: 2, interval: 2.7 }, { type: 'bat', count: 6, interval: 1.0 }],
+    [{ type: 'orc', count: 2, interval: 2.2 }, { type: 'goblin', count: 7, interval: 0.95 }, { type: 'warlord', count: 1, interval: 3.0 }],
+    [{ type: 'orc', count: 4, interval: 1.9 }, { type: 'necromancer', count: 2, interval: 2.4 }, { type: 'bat', count: 10, interval: 0.7 }],
+    [{ type: 'necromancer', count: 4, interval: 2.0 }, { type: 'goblin', count: 12, interval: 0.8 }],
+    [{ type: 'bat', count: 16, interval: 0.55 }, { type: 'orc', count: 4, interval: 1.8 }],
+    [{ type: 'orc', count: 5, interval: 1.7 }, { type: 'necromancer', count: 4, interval: 1.9 }, { type: 'goblin', count: 10, interval: 0.75 }],
+    [{ type: 'orc', count: 4, interval: 1.6 }, { type: 'warlord', count: 1, interval: 3.4 }, { type: 'necromancer', count: 4, interval: 1.8 }, { type: 'bat', count: 12, interval: 0.6 }, { type: 'warlord', count: 1, interval: 2.0 }]
+  ];
+
+  // --------------------------------------------------------------------------
+  // 6. GAME STATE & INITIALIZATION
+  // --------------------------------------------------------------------------
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const state = {
+    currentStageId: 1,
+    stageCfg: STAGE_CONFIGS[1],
+    started: false,
+    paused: false,
+    gameOver: false,
+    victory: false,
+    speed: 1,
+    lives: 20,
+    maxLives: 20,
+    mana: 260,
+    kills: 0,
+    waveIndex: 0,
+    waveActive: false,
+    spawnQueue: [],
+    spawnTimer: 0,
+    nextPathToggle: 0,
+    time: 0,
+    sanctuaryPulse: 0,
+    screenShake: 0,
+
+    // Active Spells State
+    spellCooldowns: { meteor: 0, haste: 0, freeze: 0 },
+    hasteTimer: 0,
+    globalFreezeTimer: 0,
+
+    pedestals: [],
+    towers: [],
+    golems: [],
+    enemies: [],
+    projectiles: [],
+    lavaPools: [],
+    particles: [],
+    floatingTexts: [],
+    butterflies: [],
+
+    // Locked Radial Menu & Selection State
+    radialPedestal: null,     // Empty pedestal with open locked radial ring
+    hoveredRadialKey: null,   // Hovered slot in radial ring ('fire'|'air'|'water'|'earth')
+    selectedTower: null,      // Built tower being inspected
+    rallyModeTower: null,     // Earth tower waiting for road rally click
+    armedSpellKey: null,      // 'meteor' waiting for road click
+    pointerWorld: { x: 640, y: 380 },
+
+    view: { scale: 1, offsetX: 0, offsetY: 0, dpr: 1, cssW: 1280, cssH: 760 }
+  };
+
+  for (let i = 0; i < 22; i++) {
+    state.butterflies.push({
+      x: Math.random() * WORLD_W,
+      y: Math.random() * WORLD_H,
+      vx: (Math.random() - 0.5) * 22,
+      vy: (Math.random() - 0.5) * 16,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() > 0.5 ? '#fef08a' : '#bae6fd'
+    });
+  }
+
+  function loadStage(stageId) {
+    state.currentStageId = stageId;
+    state.stageCfg = STAGE_CONFIGS[stageId];
+    state.paused = false;
+    state.gameOver = false;
+    state.victory = false;
+    state.lives = 20;
+    state.maxLives = 20;
+    state.mana = 260 + (saveData.research.treasury || 0) * 40;
+    state.kills = 0;
+    state.waveIndex = 0;
+    state.waveActive = false;
+    state.spawnQueue = [];
+    state.nextPathToggle = 0;
+    state.spellCooldowns = { meteor: 0, haste: 0, freeze: 0 };
+    state.hasteTimer = 0;
+    state.globalFreezeTimer = 0;
+    state.pedestals = state.stageCfg.pedestals.map(p => ({ ...p, tower: null }));
+    state.towers = [];
+    state.golems = [];
+    state.enemies = [];
+    state.projectiles = [];
+    state.lavaPools = [];
+    state.particles = [];
+    state.floatingTexts = [];
+    clearAllModes();
+    updateHUD();
+  }
+
+  // --------------------------------------------------------------------------
+  // 7. HIGH-DPI CANVAS RESIZE & COORDINATE MAPPING
+  // --------------------------------------------------------------------------
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+
+    const topPad = 48;
+    const botPad = 12;
+    const availH = Math.max(300, h - topPad - botPad);
+    const scale = Math.min(w / WORLD_W, availH / WORLD_H);
+    const offsetX = (w - WORLD_W * scale) * 0.5;
+    const offsetY = topPad + (availH - WORLD_H * scale) * 0.5;
+
+    state.view = { scale, offsetX, offsetY, dpr, cssW: w, cssH: h };
+    if (state.selectedTower) positionUpgradeCardSmartly(state.selectedTower);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function screenToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left - state.view.offsetX) / state.view.scale,
+      y: (clientY - rect.top - state.view.offsetY) / state.view.scale
+    };
+  }
+
+  function worldToScreen(wx, wy) {
+    return {
+      x: wx * state.view.scale + state.view.offsetX,
+      y: wy * state.view.scale + state.view.offsetY
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 8. PARTICLE & COMBO POPUP HELPERS
+  // --------------------------------------------------------------------------
+  function spawnParticles(x, y, color, count = 10, speed = 80, life = 0.45, size = 3.5) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color,
+        life,
+        maxLife: life,
+        size: size * (0.6 + Math.random() * 0.7)
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color = '#fef08a', size = 13, isCombo = false) {
+    state.floatingTexts.push({
+      x, y,
+      vy: isCombo ? -34 : -26,
+      text,
+      color,
+      size: isCombo ? 15 : size,
+      life: isCombo ? 1.15 : 0.85,
+      maxLife: isCombo ? 1.15 : 0.85,
+      isCombo
+    });
+  }
+
+  let toastTimeout = null;
+  function showToast(msg) {
+    const el = document.getElementById('toastBanner');
+    el.textContent = msg;
+    el.classList.remove('opacity-0');
+    el.classList.add('opacity-100');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      el.classList.remove('opacity-100');
+      el.classList.add('opacity-0');
+    }, 2000);
+  }
+
+  // --------------------------------------------------------------------------
+  // 9. TOWER STATS, BUILDING, UPGRADING & RALLYING
+  // --------------------------------------------------------------------------
+  function getTowerStats(tower) {
+    const cfg = TOWER_CONFIGS[tower.type];
+    const mult = tower.tier === 1 ? 1 : (tower.tier === 2 ? 1.25 : 1.55);
+    const rangeBonus = tower.tier === 1 ? 0 : (tower.tier === 2 ? 15 : 28);
+    const fortRank = saveData.research.fortification || 0;
+    const golemHpMult = mult * (1 + fortRank * 0.25);
+    const golemArmorBonus = fortRank * 0.05;
+
+    return {
+      range: cfg.range + rangeBonus,
+      fireRate: cfg.fireRate,
+      damage: Math.round((cfg.damage || 0) * mult),
+      splashRadius: cfg.splashRadius || 0,
+      burnDps: Math.round((cfg.burnDps || 0) * mult),
+      burnDuration: cfg.burnDuration || 0,
+      slowPct: tower.tier === 3 ? 0.55 : (cfg.slowPct || 0),
+      slowDuration: cfg.slowDuration || 0,
+      golemHp: Math.round((cfg.golemHp || 0) * golemHpMult),
+      golemDmg: Math.round((cfg.golemDmg || 0) * mult),
+      golemArmor: Math.min(0.65, (tower.tier >= 2 ? 0.25 : (cfg.golemArmor || 0)) + golemArmorBonus),
+      golemCount: tower.tier === 3 ? 3 : (cfg.golemCount || 0)
+    };
+  }
+
+  function getUpgradeCost(tower) {
+    const base = TOWER_CONFIGS[tower.type].cost;
+    if (tower.tier === 1) return Math.round(base * 0.85);
+    if (tower.tier === 2) return Math.round(base * 1.45);
+    return 0;
+  }
+
+  function buildTowerOnPedestal(pedestal, typeKey) {
+    const cfg = TOWER_CONFIGS[typeKey];
+    if (!cfg || !pedestal || pedestal.tower) return false;
+    if (state.mana < cfg.cost) {
+      showToast('Not enough Aether Mana!');
+      return false;
+    }
+
+    state.mana -= cfg.cost;
+    const tower = {
+      id: Date.now() + Math.random(),
+      type: typeKey,
+      tier: 1,
+      x: pedestal.x,
+      y: pedestal.y,
+      pedestal,
+      priority: cfg.defaultPriority,
+      cooldown: 0.15,
+      shotCount: 0,
+      angle: 0,
+      recoil: 0,
+      totalInvested: cfg.cost,
+      rallyPoint: null,
+      golems: []
+    };
+
+    pedestal.tower = tower;
+    state.towers.push(tower);
+
+    if (typeKey === 'earth') {
+      const closest = getClosestPointOnStagePaths(state.stageCfg, tower.x, tower.y);
+      tower.rallyPoint = { x: closest.x, y: closest.y };
+      syncEarthGolems(tower, true);
+    }
+
+    sfx.playBuild();
+    spawnParticles(tower.x, tower.y, cfg.color, 18, 95, 0.55, 4);
+    clearAllModes();
+    updateHUD();
+    return true;
+  }
+
+  function upgradeTower(tower) {
+    if (!tower || tower.tier >= 3) return;
+    const cost = getUpgradeCost(tower);
+    if (state.mana < cost) {
+      showToast('Not enough Aether Mana!');
+      return;
+    }
+
+    state.mana -= cost;
+    tower.tier += 1;
+    tower.totalInvested += cost;
+    if (tower.type === 'earth') syncEarthGolems(tower, true);
+
+    sfx.playUpgrade();
+    spawnParticles(tower.x, tower.y, '#facc15', 24, 110, 0.65, 4.5);
+    addFloatingText(tower.x, tower.y - 26, `Tier ${tower.tier}!`, '#fef08a', 15);
+    openUpgradeCard(tower);
+    updateHUD();
+  }
+
+  function sellTower(tower) {
+    if (!tower) return;
+    const refund = Math.round(tower.totalInvested * 0.75);
+    state.mana += refund;
+
+    if (tower.type === 'earth') {
+      tower.golems.forEach(g => {
+        releaseGolemEngagements(g);
+        const idx = state.golems.indexOf(g);
+        if (idx !== -1) state.golems.splice(idx, 1);
+      });
+      tower.golems = [];
+    }
+
+    tower.pedestal.tower = null;
+    const idx = state.towers.indexOf(tower);
+    if (idx !== -1) state.towers.splice(idx, 1);
+
+    sfx.playSell();
+    spawnParticles(tower.x, tower.y, '#d6d3d1', 15, 75, 0.45, 3.5);
+    addFloatingText(tower.x, tower.y - 16, `+${refund} Mana`, '#38bdf8', 14);
+    clearAllModes();
+    updateHUD();
+  }
+
+  function syncEarthGolems(tower, healAll = false) {
+    const stats = getTowerStats(tower);
+    const desired = stats.golemCount;
+    const offsets = desired === 2
+      ? [{ dx: -16, dy: -8 }, { dx: 16, dy: 8 }]
+      : [{ dx: -20, dy: -10 }, { dx: 0, dy: 12 }, { dx: 20, dy: -10 }];
+
+    while (tower.golems.length < desired) {
+      const idx = tower.golems.length;
+      const off = offsets[idx] || { dx: 0, dy: 0 };
+      const gx = tower.rallyPoint.x + off.dx;
+      const gy = tower.rallyPoint.y + off.dy;
+      const golem = {
+        id: Math.random(),
+        tower,
+        x: gx,
+        y: gy,
+        homeX: gx,
+        homeY: gy,
+        hp: stats.golemHp,
+        maxHp: stats.golemHp,
+        dead: false,
+        respawnTimer: 0,
+        attackCooldown: 0,
+        outOfCombatTimer: 0,
+        engagedEnemies: [],
+        slamAnim: 0,
+        wardActive: false
+      };
+      tower.golems.push(golem);
+      state.golems.push(golem);
+    }
+
+    tower.golems.forEach((g, idx) => {
+      const off = offsets[idx] || { dx: 0, dy: 0 };
+      g.homeX = tower.rallyPoint.x + off.dx;
+      g.homeY = tower.rallyPoint.y + off.dy;
+      g.maxHp = stats.golemHp;
+      if (healAll && !g.dead) g.hp = stats.golemHp;
+      else g.hp = Math.min(g.hp, g.maxHp);
+    });
+  }
+
+  function releaseGolemEngagements(golem) {
+    golem.engagedEnemies.forEach(e => {
+      if (e.engagedGolem === golem) e.engagedGolem = null;
+    });
+    golem.engagedEnemies = [];
+  }
+
+  function rallyEarthTower(tower, worldX, worldY) {
+    const stats = getTowerStats(tower);
+    if (Math.hypot(worldX - tower.x, worldY - tower.y) > stats.range + 22) {
+      showToast('Select a road spot inside the golden rally ring!');
+      return false;
+    }
+    const closest = getClosestPointOnStagePaths(state.stageCfg, worldX, worldY);
+    if (closest.distFromQuery > 46) {
+      showToast('Stone Golems must be stationed along the dirt road!');
+      return false;
+    }
+    tower.rallyPoint = { x: closest.x, y: closest.y };
+    tower.golems.forEach(g => releaseGolemEngagements(g));
+    syncEarthGolems(tower, false);
+    spawnParticles(closest.x, closest.y, '#a855f7', 14, 70, 0.45, 3.5);
+    sfx.playEarthHit();
+    return true;
+  }
+
+  // --------------------------------------------------------------------------
+  // 10. ACTIVE ARCHMAGE SPELLS [Q] [W] [E]
+  // --------------------------------------------------------------------------
+  function getEffectiveSpellCooldown(spellKey) {
+    const base = SPELL_CONFIGS[spellKey].cooldown;
+    const masteryRank = saveData.research.mastery || 0;
+    return base * (1 - masteryRank * 0.15);
+  }
+
+  function triggerSpellButton(spellKey) {
+    if (!state.started || state.gameOver || state.victory) return;
+    if (state.spellCooldowns[spellKey] > 0) {
+      showToast(`${SPELL_CONFIGS[spellKey].name} is recharging!`);
+      return;
+    }
+
+    if (spellKey === 'meteor') {
+      const wasSame = state.armedSpellKey === 'meteor';
+      clearAllModes();
+      if (!wasSame) {
+        state.armedSpellKey = 'meteor';
+        document.getElementById('spellMeteor').classList.add('active-spell');
+        showModeBanner('Tap anywhere on the road to drop Astral Meteor!');
+      }
+    } else if (spellKey === 'haste') {
+      clearAllModes();
+      state.spellCooldowns.haste = getEffectiveSpellCooldown('haste');
+      state.hasteTimer = SPELL_CONFIGS.haste.duration;
+      sfx.playSpell();
+      state.towers.forEach(t => spawnParticles(t.x, t.y, '#facc15', 10, 65, 0.5, 3.5));
+      showToast('⚡ Arcane Haste! +45% Tower Attack Speed for 6s');
+    } else if (spellKey === 'freeze') {
+      clearAllModes();
+      state.spellCooldowns.freeze = getEffectiveSpellCooldown('freeze');
+      state.globalFreezeTimer = SPELL_CONFIGS.freeze.duration;
+      sfx.playSpell();
+      state.enemies.forEach(e => {
+        e.chillTimer = Math.max(e.chillTimer, 4.0);
+        e.chillPct = Math.max(e.chillPct, 0.50);
+        spawnParticles(e.x, e.y, '#38bdf8', 8, 55, 0.45, 3.5);
+      });
+      showToast('❄️ Chrono Freeze! All foes frozen for 3.0s');
+    }
+  }
+
+  function castAstralMeteorAt(wx, wy) {
+    const cfg = SPELL_CONFIGS.meteor;
+    state.spellCooldowns.meteor = getEffectiveSpellCooldown('meteor');
+    state.screenShake = 0.35;
+    sfx.playFireBoom();
+    sfx.playSpell();
+
+    spawnParticles(wx, wy, '#ef4444', 32, 160, 0.65, 5);
+    spawnParticles(wx, wy, '#fef08a', 16, 110, 0.5, 4);
+    addFloatingText(wx, wy - 20, 'ASTRAL METEOR!', '#fef08a', 16, true);
+
+    state.enemies.forEach(e => {
+      if (Math.hypot(e.x - wx, e.y - wy) <= cfg.radius + e.radius) {
+        damageEnemy(e, cfg.damage, true, '#fb923c');
+        e.burnTimer = Math.max(e.burnTimer, 3.5);
+        e.burnDps = Math.max(e.burnDps, 16);
+      }
+    });
+
+    state.lavaPools.push({
+      x: wx, y: wy,
+      radius: 55,
+      life: 2.5,
+      maxLife: 2.5,
+      dps: 18,
+      tickTimer: 0.2
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 11. WAVE SPAWNER & ENEMY CREATION
+  // --------------------------------------------------------------------------
+  function startNextWave() {
+    if (state.gameOver || state.victory) return;
+
+    if (state.waveActive && state.spawnQueue.length === 0) {
+      const bonus = 25;
+      state.mana += bonus;
+      const p0 = state.stageCfg.portals[0];
+      addFloatingText(p0.x + 35, p0.y, `+${bonus} Early Bonus!`, '#fef08a', 14);
+      state.waveIndex += 1;
+    } else if (state.waveActive) {
+      return;
+    }
+
+    const waveNum = state.waveIndex + 1;
+    const waveDef = WAVES[state.waveIndex % WAVES.length];
+    const stageScale = state.currentStageId === 2 ? 1.18 : 1.0;
+
+    state.spawnQueue = [];
+    waveDef.forEach(group => {
+      for (let i = 0; i < group.count; i++) {
+        state.spawnQueue.push({
+          type: group.type,
+          delay: i === 0 ? 0.3 : group.interval,
+          hpScale: stageScale
+        });
+      }
+    });
+
+    state.waveActive = true;
+    state.spawnTimer = 0.15;
+    sfx.playWaveHorn();
+    showToast(`Wave ${waveNum} Incoming!`);
+    updateHUD();
+  }
+
+  function spawnEnemy(typeKey, hpScale = 1, startDist = 0, forcedPathIdx = null) {
+    const base = ENEMY_TYPES[typeKey];
+    const numPaths = state.stageCfg.paths.length;
+    const pathIdx = forcedPathIdx !== null ? forcedPathIdx : (state.nextPathToggle++ % numPaths);
+    const pathObj = state.stageCfg.paths[pathIdx];
+    const pos = getPointAtDistance(pathObj, startDist);
+    const maxHp = Math.round(base.hp * hpScale);
+
+    state.enemies.push({
+      id: Math.random(),
+      type: typeKey,
+      name: base.name,
+      hp: maxHp,
+      maxHp,
+      baseSpeed: base.speed,
+      armor: base.armor,
+      reward: base.reward,
+      livesCost: base.livesCost,
+      radius: base.radius,
+      color: base.color,
+      isBoss: !!base.isBoss,
+      isFlying: !!base.isFlying,
+      pathIdx,
+      dist: startDist,
+      x: pos.x,
+      y: pos.y,
+      angle: pos.angle,
+      wobble: Math.random() * Math.PI * 2,
+
+      burnTimer: 0,
+      burnDps: 0,
+      burnTickAccum: 0,
+      chillTimer: 0,
+      chillPct: 0,
+      shatterVulnerable: false,
+      stunTimer: 0,
+
+      engagedGolem: null,
+      attackCooldown: 0.6,
+      summonTimer: base.summonCooldown || 0
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 12. SIMULATION LOOP & ELEMENTAL COMBO REACTIONS
+  // --------------------------------------------------------------------------
+  function getComboMultiplier() {
+    return 1 + (saveData.research.resonance || 0) * 0.25;
+  }
+
+  function updateSimulation(rawDt) {
+    if (!state.started || state.paused || state.gameOver || state.victory) return;
+
+    const dt = Math.min(rawDt, 0.05) * state.speed;
+    state.time += dt;
+    if (state.sanctuaryPulse > 0) state.sanctuaryPulse = Math.max(0, state.sanctuaryPulse - dt * 2.5);
+    if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt);
+    if (state.hasteTimer > 0) state.hasteTimer = Math.max(0, state.hasteTimer - dt);
+    if (state.globalFreezeTimer > 0) state.globalFreezeTimer = Math.max(0, state.globalFreezeTimer - dt);
+
+    ['meteor', 'haste', 'freeze'].forEach(k => {
+      if (state.spellCooldowns[k] > 0) state.spellCooldowns[k] = Math.max(0, state.spellCooldowns[k] - dt);
+    });
+    updateSpellCooldownUI();
+
+    // Sunlit Meadow Butterflies
+    state.butterflies.forEach(b => {
+      b.x += b.vx * dt;
+      b.y += (b.vy + Math.sin(b.phase) * 12) * dt;
+      b.phase += dt * 6;
+      if (b.x < 0) b.x = WORLD_W;
+      if (b.x > WORLD_W) b.x = 0;
+      if (b.y < 0) b.y = WORLD_H;
+      if (b.y > WORLD_H) b.y = 0;
+    });
+
+    // 1. Wave Spawner
+    if (state.waveActive && state.spawnQueue.length > 0) {
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        const next = state.spawnQueue.shift();
+        spawnEnemy(next.type, next.hpScale, 0);
+        state.spawnTimer = state.spawnQueue.length > 0 ? state.spawnQueue[0].delay : 0;
+        if (state.spawnQueue.length === 0) updateHUD();
+      }
+    }
+
+    // 2. Lava Pools
+    for (let i = state.lavaPools.length - 1; i >= 0; i--) {
+      const pool = state.lavaPools[i];
+      pool.life -= dt;
+      pool.tickTimer -= dt;
+      if (pool.tickTimer <= 0) {
+        pool.tickTimer = 0.4;
+        state.enemies.forEach(e => {
+          if (Math.hypot(e.x - pool.x, e.y - pool.y) <= pool.radius + e.radius) {
+            damageEnemy(e, pool.dps * 0.4, true, '#fb923c');
+          }
+        });
+      }
+      if (pool.life <= 0) state.lavaPools.splice(i, 1);
+    }
+
+    // 3. Towers Firing & Targeting Priority
+    const hasteMult = state.hasteTimer > 0 ? 1.45 : 1.0;
+
+    state.towers.forEach(tower => {
+      const stats = getTowerStats(tower);
+      if (tower.recoil > 0) tower.recoil = Math.max(0, tower.recoil - dt * 4);
+      if (tower.type === 'earth') return;
+
+      tower.cooldown -= dt * hasteMult;
+      if (tower.cooldown > 0) return;
+
+      const inRange = state.enemies.filter(e => Math.hypot(e.x - tower.x, e.y - tower.y) <= stats.range + e.radius);
+      if (inRange.length === 0) return;
+
+      let target = selectTargetByPriority(tower, inRange, stats);
+      if (!target) return;
+
+      tower.angle = Math.atan2(target.y - tower.y, target.x - tower.x);
+      tower.cooldown = stats.fireRate;
+      tower.recoil = 1;
+      tower.shotCount += 1;
+
+      if (tower.type === 'fire') {
+        sfx.playFireShoot();
+        state.projectiles.push({
+          type: 'fire',
+          tier: tower.tier,
+          x: tower.x,
+          y: tower.y - 12,
+          tx: target.x,
+          ty: target.y,
+          target,
+          speed: 285,
+          damage: stats.damage,
+          splashRadius: stats.splashRadius,
+          burnDps: stats.burnDps,
+          burnDuration: stats.burnDuration
+        });
+      } else if (tower.type === 'air') {
+        const isGust = tower.shotCount % TOWER_CONFIGS.air.gustEvery === 0;
+        sfx.playAirShoot(isGust);
+        state.projectiles.push({
+          type: 'air',
+          tier: tower.tier,
+          x: tower.x,
+          y: tower.y - 16,
+          target,
+          speed: 550,
+          damage: stats.damage,
+          isGust,
+          bouncesLeft: tower.tier === 3 ? 1 : 0,
+          hitIds: new Set()
+        });
+      } else if (tower.type === 'water') {
+        sfx.playWaterShoot();
+        state.projectiles.push({
+          type: 'water',
+          tier: tower.tier,
+          x: tower.x,
+          y: tower.y - 16,
+          target,
+          speed: 360,
+          damage: stats.damage,
+          splashRadius: stats.splashRadius,
+          slowPct: stats.slowPct,
+          slowDuration: stats.slowDuration,
+          shatterAura: tower.tier === 3
+        });
+      }
+    });
+
+    // 4. Stone Golems (Earth + Water = STONE WARD 2x Regen)
+    state.golems.forEach(golem => {
+      const stats = getTowerStats(golem.tower);
+      if (golem.slamAnim > 0) golem.slamAnim = Math.max(0, golem.slamAnim - dt * 4);
+
+      if (golem.dead) {
+        golem.respawnTimer -= dt;
+        if (golem.respawnTimer <= 0) {
+          golem.dead = false;
+          golem.hp = golem.maxHp;
+          golem.x = golem.homeX;
+          golem.y = golem.homeY;
+          spawnParticles(golem.x, golem.y, '#a855f7', 12, 65, 0.45, 3.5);
+        }
+        return;
+      }
+
+      golem.engagedEnemies = golem.engagedEnemies.filter(e => e.hp > 0 && e.engagedGolem === golem);
+
+      if (golem.engagedEnemies.length < 2) {
+        for (let i = 0; i < state.enemies.length; i++) {
+          const e = state.enemies[i];
+          if (!e.engagedGolem && Math.hypot(e.x - golem.x, e.y - golem.y) <= 28 + e.radius) {
+            e.engagedGolem = golem;
+            golem.engagedEnemies.push(e);
+            if (golem.engagedEnemies.length >= 2) break;
+          }
+        }
+      }
+
+      const engagingChilled = golem.engagedEnemies.some(e => e.chillTimer > 0);
+      golem.wardActive = engagingChilled;
+
+      if (golem.engagedEnemies.length > 0) {
+        golem.outOfCombatTimer = 0;
+        if (engagingChilled && golem.hp < golem.maxHp) {
+          golem.hp = Math.min(golem.maxHp, golem.hp + 26 * getComboMultiplier() * dt);
+        }
+        const primary = golem.engagedEnemies[0];
+        const dx = primary.x - golem.x;
+        const dy = primary.y - golem.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 16) {
+          golem.x += (dx / dist) * 55 * dt;
+          golem.y += (dy / dist) * 55 * dt;
+        }
+        golem.attackCooldown -= dt * hasteMult;
+        if (golem.attackCooldown <= 0) {
+          golem.attackCooldown = stats.fireRate;
+          golem.slamAnim = 1;
+          sfx.playEarthHit();
+          damageEnemy(primary, stats.golemDmg, false, '#facc15');
+          spawnParticles(primary.x, primary.y, '#f59e0b', 6, 45, 0.3, 3);
+        }
+      } else {
+        const dx = golem.homeX - golem.x;
+        const dy = golem.homeY - golem.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 2) {
+          const step = Math.min(dist, 75 * dt);
+          golem.x += (dx / dist) * step;
+          golem.y += (dy / dist) * step;
+        }
+        golem.outOfCombatTimer += dt;
+        if (golem.outOfCombatTimer >= 3.0 && golem.hp < golem.maxHp) {
+          golem.hp = Math.min(golem.maxHp, golem.hp + 15 * dt);
+        }
+      }
+    });
+
+    // 5. Projectiles & Elemental Combo Triggers
+    const comboMult = getComboMultiplier();
+
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const p = state.projectiles[i];
+
+      if (p.type === 'fire') {
+        if (p.target && p.target.hp > 0) {
+          p.tx = p.target.x;
+          p.ty = p.target.y;
+        }
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const dist = Math.hypot(dx, dy);
+        const step = p.speed * dt;
+
+        if (Math.random() < 0.65) spawnParticles(p.x, p.y, '#fb923c', 1, 20, 0.25, 3);
+
+        if (dist <= step + 6) {
+          sfx.playFireBoom();
+          spawnParticles(p.tx, p.ty, '#ef4444', 18, 120, 0.45, 4);
+          spawnParticles(p.tx, p.ty, '#fef08a', 8, 70, 0.3, 3);
+
+          let triggeredThermal = false;
+          state.enemies.forEach(e => {
+            if (Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splashRadius + e.radius) {
+              let dmg = p.damage;
+              if (e.chillTimer > 0) {
+                dmg = Math.round(dmg + 16 * comboMult);
+                e.stunTimer = Math.max(e.stunTimer, 0.45);
+                e.armor = Math.max(0, e.armor - 0.12);
+                spawnParticles(e.x, e.y, '#e0f2fe', 10, 85, 0.4, 3.5);
+                triggeredThermal = true;
+              }
+              damageEnemy(e, dmg, true, '#fb923c');
+              e.burnTimer = p.burnDuration;
+              e.burnDps = Math.max(e.burnDps, p.burnDps);
+            }
+          });
+
+          if (triggeredThermal) {
+            sfx.playCombo();
+            addFloatingText(p.tx, p.ty - 22, 'THERMAL SHOCK!', '#bae6fd', 14, true);
+          }
+
+          if (p.tier === 3) {
+            state.lavaPools.push({
+              x: p.tx, y: p.ty,
+              radius: 46,
+              life: 2.0,
+              maxLife: 2.0,
+              dps: p.burnDps * 1.35,
+              tickTimer: 0.2
+            });
+          }
+          state.projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / dist) * step;
+          p.y += (dy / dist) * step;
+        }
+      } else {
+        if (!p.target || p.target.hp <= 0) {
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+        const dx = p.target.x - p.x;
+        const dy = p.target.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const step = p.speed * dt;
+
+        if (dist <= step + p.target.radius) {
+          if (p.type === 'air') {
+            let dmg = p.damage;
+            if (p.target.chillTimer > 0) {
+              dmg = Math.round(dmg * (1.5 * comboMult));
+              sfx.playCombo();
+              spawnParticles(p.target.x, p.target.y, '#7dd3fc', 12, 95, 0.4, 3.5);
+              addFloatingText(p.target.x, p.target.y - 22, `SHATTER! -${dmg}`, '#38bdf8', 14, true);
+              p.target.hp -= dmg;
+            } else {
+              damageEnemy(p.target, dmg, false, '#fef08a');
+              spawnParticles(p.target.x, p.target.y, '#facc15', p.isGust ? 12 : 5, 75, 0.3, 3);
+            }
+
+            if (p.isGust) {
+              p.target.dist = Math.max(0, p.target.dist - TOWER_CONFIGS.air.knockbackPx);
+              const pathObj = state.stageCfg.paths[p.target.pathIdx];
+              const pt = getPointAtDistance(pathObj, p.target.dist);
+              p.target.x = pt.x;
+              p.target.y = pt.y;
+
+              if (p.target.burnTimer > 0) {
+                let spreadCount = 0;
+                state.enemies.forEach(other => {
+                  if (other !== p.target && other.hp > 0 && Math.hypot(other.x - p.target.x, other.y - p.target.y) <= 60) {
+                    other.burnTimer = Math.max(other.burnTimer, p.target.burnTimer);
+                    other.burnDps = Math.max(other.burnDps, Math.round(p.target.burnDps * comboMult));
+                    spawnParticles(other.x, other.y, '#fb923c', 7, 60, 0.35, 3);
+                    spreadCount++;
+                  }
+                });
+                if (spreadCount > 0) {
+                  sfx.playCombo();
+                  addFloatingText(p.target.x, p.target.y - 30, 'WILDFIRE!', '#fb923c', 14, true);
+                }
+              } else {
+                addFloatingText(p.target.x, p.target.y - 18, 'GUST!', '#fef08a', 11);
+              }
+            }
+
+            if (p.bouncesLeft > 0) {
+              p.hitIds.add(p.target.id);
+              const nextTarget = state.enemies.find(e =>
+                e.hp > 0 && !p.hitIds.has(e.id) && Math.hypot(e.x - p.target.x, e.y - p.target.y) <= 110
+              );
+              if (nextTarget) {
+                p.bouncesLeft -= 1;
+                p.target = nextTarget;
+                p.damage = Math.round(p.damage * 0.75);
+                continue;
+              }
+            }
+          } else if (p.type === 'water') {
+            spawnParticles(p.target.x, p.target.y, '#38bdf8', 10, 65, 0.35, 3.5);
+            state.enemies.forEach(e => {
+              if (Math.hypot(e.x - p.target.x, e.y - p.target.y) <= p.splashRadius + e.radius) {
+                damageEnemy(e, e === p.target ? p.damage : Math.round(p.damage * 0.6), true, '#7dd3fc');
+                e.chillTimer = p.slowDuration;
+                e.chillPct = Math.max(e.chillPct, p.slowPct);
+                if (p.shatterAura) e.shatterVulnerable = true;
+              }
+            });
+          }
+          state.projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / dist) * step;
+          p.y += (dy / dist) * step;
+        }
+      }
+    }
+
+    // 6. Enemies Update
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      e.wobble += dt * 7.5;
+
+      if (e.burnTimer > 0) {
+        e.burnTimer -= dt;
+        e.burnTickAccum += dt;
+        if (e.burnTickAccum >= 0.5) {
+          e.burnTickAccum -= 0.5;
+          damageEnemy(e, e.burnDps * 0.5, true, '#fb923c');
+          spawnParticles(e.x, e.y - 6, '#f97316', 2, 25, 0.25, 2.5);
+        }
+        if (e.burnTimer <= 0) e.burnDps = 0;
+      }
+
+      if (e.chillTimer > 0) {
+        e.chillTimer -= dt;
+        if (e.chillTimer <= 0) {
+          e.chillPct = 0;
+          e.shatterVulnerable = false;
+        }
+      }
+
+      if (e.stunTimer > 0) e.stunTimer = Math.max(0, e.stunTimer - dt);
+
+      if (e.hp <= 0) {
+        handleEnemyDeath(i);
+        continue;
+      }
+
+      if (state.globalFreezeTimer > 0 || e.stunTimer > 0) continue;
+
+      if (e.type === 'necromancer') {
+        e.summonTimer -= dt;
+        if (e.summonTimer <= 0) {
+          e.summonTimer = 6.0;
+          spawnParticles(e.x, e.y, '#e2e8f0', 12, 60, 0.45, 3.5);
+          spawnEnemy('skeleton', 0.85, Math.max(0, e.dist - 14), e.pathIdx);
+          addFloatingText(e.x, e.y - 20, 'Raise!', '#e2e8f0', 11);
+        }
+      }
+
+      if (e.engagedGolem && !e.engagedGolem.dead) {
+        e.attackCooldown -= dt;
+        if (e.attackCooldown <= 0) {
+          e.attackCooldown = 1.25;
+          const gStats = getTowerStats(e.engagedGolem.tower);
+          const rawEnemyAtk = e.isBoss ? 36 : (e.type === 'orc' ? 22 : 12);
+          const mitigated = Math.max(2, Math.round(rawEnemyAtk * (1 - gStats.golemArmor)));
+          e.engagedGolem.hp -= mitigated;
+          spawnParticles(e.engagedGolem.x, e.engagedGolem.y, '#ef4444', 4, 40, 0.25, 2.5);
+
+          if (e.engagedGolem.hp <= 0) {
+            e.engagedGolem.hp = 0;
+            e.engagedGolem.dead = true;
+            e.engagedGolem.respawnTimer = 8.0;
+            spawnParticles(e.engagedGolem.x, e.engagedGolem.y, '#78716c', 16, 85, 0.5, 4);
+            releaseGolemEngagements(e.engagedGolem);
+          }
+        }
+      } else {
+        e.engagedGolem = null;
+        const speedMult = 1 - (e.chillPct || 0);
+        e.dist += e.baseSpeed * speedMult * dt;
+        const pathObj = state.stageCfg.paths[e.pathIdx];
+        const pt = getPointAtDistance(pathObj, e.dist);
+        e.x = pt.x;
+        e.y = pt.y;
+        e.angle = pt.angle;
+
+        if (e.dist >= pathObj.totalLen) {
+          state.lives = Math.max(0, state.lives - e.livesCost);
+          state.sanctuaryPulse = 1;
+          sfx.playLeak();
+          const sanct = state.stageCfg.sanctuary;
+          spawnParticles(sanct.x, sanct.y, '#f43f5e', 22, 110, 0.6, 4.5);
+          addFloatingText(sanct.x - 20, sanct.y - 28, `-${e.livesCost} Sanctuary!`, '#fda4af', 15);
+          state.enemies.splice(i, 1);
+          updateHUD();
+
+          if (state.lives <= 0) {
+            triggerDefeat();
+            return;
+          }
+        }
+      }
+    }
+
+    // 7. Particles & Floating Texts
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= 0.94;
+      pt.vy *= 0.94;
+      pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+
+    updateBossBar();
+
+    // 8. Check Wave Completion / Stage Victory
+    if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
+      state.waveActive = false;
+      const clearBonus = 30 + (state.waveIndex + 1) * 5;
+      state.mana += clearBonus;
+      addFloatingText(WORLD_W * 0.5, 110, `Wave Cleared! +${clearBonus} Mana`, '#38bdf8', 16);
+
+      if (state.waveIndex + 1 >= WAVES.length) {
+        triggerVictory();
+      } else {
+        state.waveIndex += 1;
+        updateHUD();
+      }
+    }
+
+    if (state.selectedTower) refreshUpgradeButtonState();
+  }
+
+  function selectTargetByPriority(tower, inRange, stats) {
+    if (tower.type === 'water' && tower.priority === 'First') {
+      const unchilled = inRange.filter(e => e.chillTimer <= 0.25);
+      const pool = unchilled.length > 0 ? unchilled : inRange;
+      pool.sort((a, b) => b.dist - a.dist);
+      return pool[0];
+    }
+    if (tower.priority === 'Strongest') {
+      inRange.sort((a, b) => b.hp - a.hp);
+      return inRange[0];
+    }
+    if (tower.priority === 'Cluster') {
+      const rad = stats.splashRadius || 65;
+      let bestScore = -1;
+      let best = inRange[0];
+      inRange.forEach(cand => {
+        let neighbors = 0;
+        inRange.forEach(other => {
+          if (Math.hypot(other.x - cand.x, other.y - cand.y) <= rad) neighbors++;
+        });
+        const score = neighbors * 1000 + cand.dist;
+        if (score > bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      });
+      return best;
+    }
+    inRange.sort((a, b) => b.dist - a.dist);
+    return inRange[0];
+  }
+
+  function damageEnemy(enemy, rawAmount, isMagic = false, color = '#fef08a') {
+    if (!enemy || enemy.hp <= 0) return;
+    let dmg = isMagic ? rawAmount : rawAmount * (1 - enemy.armor * 0.5);
+    if (enemy.shatterVulnerable && enemy.chillTimer > 0) dmg *= 1.25;
+    const finalDmg = Math.max(1, Math.round(dmg));
+    enemy.hp -= finalDmg;
+    addFloatingText(enemy.x + (Math.random() - 0.5) * 12, enemy.y - enemy.radius - 4, `-${finalDmg}`, color, 11);
+  }
+
+  function handleEnemyDeath(index) {
+    const e = state.enemies[index];
+    if (e.engagedGolem) {
+      e.engagedGolem.engagedEnemies = e.engagedGolem.engagedEnemies.filter(x => x !== e);
+    }
+    state.mana += e.reward;
+    state.kills += 1;
+    if (e.isBoss) state.screenShake = 0.4;
+    spawnParticles(e.x, e.y, e.color, e.isBoss ? 32 : 12, e.isBoss ? 135 : 75, 0.5, e.isBoss ? 5 : 3.5);
+    addFloatingText(e.x, e.y - 14, `+${e.reward}`, '#38bdf8', 13);
+    state.enemies.splice(index, 1);
+    updateHUD();
+  }
+
+  function triggerVictory() {
+    state.victory = true;
+    sfx.playVictory();
+    clearAllModes();
+
+    const starsCount = state.lives >= 20 ? 3 : (state.lives >= 12 ? 2 : 1);
+    const prevBest = saveData.starsEarned[state.currentStageId] || 0;
+    if (starsCount > prevBest) {
+      saveData.starsEarned[state.currentStageId] = starsCount;
+      persistProgress();
+    }
+
+    document.getElementById('endStars').textContent = '⭐'.repeat(starsCount) + '☆'.repeat(3 - starsCount);
+    document.getElementById('endTitle').textContent = 'Academy Saved!';
+    document.getElementById('endTitle').className = 'font-fantasy text-2xl sm:text-3xl font-extrabold text-amber-300';
+    document.getElementById('endSubtitle').textContent = `${state.stageCfg.fullName} cleared! Earned ${starsCount} Astral Star${starsCount > 1 ? 's' : ''}.`;
+    document.getElementById('endLivesStat').textContent = `${state.lives} / ${state.maxLives}`;
+    document.getElementById('endKillsStat').textContent = `${state.kills}`;
+    document.getElementById('endModal').classList.remove('hidden');
+    document.getElementById('endModal').classList.add('flex');
+    updateHUD();
+  }
+
+  function triggerDefeat() {
+    state.gameOver = true;
+    sfx.playDefeat();
+    clearAllModes();
+
+    document.getElementById('endStars').textContent = '💔';
+    document.getElementById('endTitle').textContent = 'Sanctuary Breached';
+    document.getElementById('endTitle').className = 'font-fantasy text-2xl sm:text-3xl font-extrabold text-rose-400';
+    document.getElementById('endSubtitle').textContent = `Overwhelmed on Wave ${state.waveIndex + 1}. Upgrade your Academy Research or combine elements!`;
+    document.getElementById('endLivesStat').textContent = `0 / ${state.maxLives}`;
+    document.getElementById('endKillsStat').textContent = `${state.kills}`;
+    document.getElementById('endModal').classList.remove('hidden');
+    document.getElementById('endModal').classList.add('flex');
+  }
+
+  // --------------------------------------------------------------------------
+  // 13. 2.5D CARTOON FANTASY RENDERER (Kingdom Rush Aesthetic + Locked Radial Menu)
+  // --------------------------------------------------------------------------
+  function render() {
+    const { scale, offsetX, offsetY, dpr, cssW, cssH } = state.view;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Rich forest-border backdrop outside world frame
+    ctx.fillStyle = '#294510';
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    let shakeX = 0, shakeY = 0;
+    if (state.screenShake > 0) {
+      shakeX = (Math.random() - 0.5) * 10 * state.screenShake;
+      shakeY = (Math.random() - 0.5) * 10 * state.screenShake;
+    }
+
+    ctx.translate(offsetX + shakeX, offsetY + shakeY);
+    ctx.scale(scale, scale);
+
+    ctx.beginPath();
+    ctx.roundRect(8, 8, WORLD_W - 16, WORLD_H - 16, 22);
+    ctx.clip();
+
+    drawSunlitMeadowTerrain();
+    drawOrganicDirtRoads();
+    drawLavaPools();
+    drawEarthenBuildPlots();
+    drawPortalAndAcademyGatehouse();
+    drawTowers25D();
+    drawStoneGolems25D();
+    drawEnemies25D();
+    drawProjectiles();
+    drawEnvironmentProps25D();
+    drawTargetingAndRallyOverlays();
+    drawLockedRadialBuildMenu(); // Always rendered cleanly on top so buttons are crystal clear!
+    drawParticlesAndTexts();
+
+    // Warm Wooden/Gold Border Frame
+    ctx.strokeStyle = '#3f2814';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(9, 9, WORLD_W - 18, WORLD_H - 18, 20);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // 1. Sunlit Meadow Grass Background (#6ca628 to #588d1e)
+  function drawSunlitMeadowTerrain() {
+    const isForest = state.currentStageId === 2;
+    const grad = ctx.createRadialGradient(WORLD_W * 0.45, WORLD_H * 0.35, 80, WORLD_W * 0.5, WORLD_H * 0.5, 860);
+    if (isForest) {
+      grad.addColorStop(0, '#629b25');
+      grad.addColorStop(0.6, '#4f821b');
+      grad.addColorStop(1, '#3d6912');
+    } else {
+      grad.addColorStop(0, '#78b42f');
+      grad.addColorStop(0.6, '#649c23');
+      grad.addColorStop(1, '#4f8018');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Soft sunlit grass patches & subtle blades
+    const patches = [
+      { x: 220, y: 120, r: 120 },
+      { x: 460, y: 360, r: 140 },
+      { x: 750, y: 240, r: 130 },
+      { x: 960, y: 580, r: 135 },
+      { x: 180, y: 520, r: 110 }
+    ];
+    patches.forEach(p => {
+      const pg = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, p.r);
+      pg.addColorStop(0, 'rgba(154, 214, 66, 0.25)');
+      pg.addColorStop(1, 'rgba(154, 214, 66, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Scattered little V-shaped grass blades across the lawn
+    ctx.strokeStyle = '#477614';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (let gx = 45; gx < WORLD_W - 45; gx += 75) {
+      for (let gy = 45; gy < WORLD_H - 45; gy += 75) {
+        const jx = gx + Math.sin(gx * 0.3 + gy) * 18;
+        const jy = gy + Math.cos(gy * 0.3 + gx) * 18;
+        ctx.beginPath();
+        ctx.moveTo(jx - 4, jy);
+        ctx.lineTo(jx - 2, jy - 5);
+        ctx.moveTo(jx + 1, jy);
+        ctx.lineTo(jx + 3, jy - 6);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 2. Smooth Curved Sandy-Beige Dirt Roads with Serrated Overhanging Grass Borders
+  function drawOrganicDirtRoads() {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    state.stageCfg.paths.forEach(pathObj => {
+      const trace = () => {
+        ctx.beginPath();
+        ctx.moveTo(pathObj.waypoints[0].x, pathObj.waypoints[0].y);
+        for (let i = 1; i < pathObj.waypoints.length; i++) {
+          ctx.lineTo(pathObj.waypoints[i].x, pathObj.waypoints[i].y);
+        }
+      };
+
+      // Dark grass bank shadow under overhanging edge
+      trace();
+      ctx.strokeStyle = '#3f6b12';
+      ctx.lineWidth = 66;
+      ctx.stroke();
+
+      // Outer warm tan dirt border
+      trace();
+      ctx.strokeStyle = '#bfa97a';
+      ctx.lineWidth = 58;
+      ctx.stroke();
+
+      // Main sunlit sandy-beige road surface (#d8cca8)
+      trace();
+      ctx.strokeStyle = '#d8cca8';
+      ctx.lineWidth = 50;
+      ctx.stroke();
+
+      // Subtle lighter center wheel-track highlight
+      trace();
+      ctx.strokeStyle = 'rgba(235, 226, 198, 0.45)';
+      ctx.lineWidth = 22;
+      ctx.stroke();
+
+      // Scattered smooth river pebbles embedded in the sand
+      pathObj.pebbles.forEach(pb => {
+        ctx.fillStyle = '#b5a379';
+        ctx.beginPath();
+        ctx.ellipse(pb.x, pb.y, pb.rx, pb.ry, pb.rot, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Hand-drawn serrated grass tufts overhanging the road banks (Kingdom Rush signature!)
+      pathObj.edgeTufts.forEach(tf => {
+        ctx.save();
+        ctx.translate(tf.x, tf.y);
+        ctx.rotate(tf.angle);
+        ctx.fillStyle = '#5a941d';
+        ctx.strokeStyle = '#38600e';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-7, -3);
+        ctx.lineTo(0, 6);
+        ctx.lineTo(7, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    });
+
+    ctx.restore();
+  }
+
+  function drawLavaPools() {
+    state.lavaPools.forEach(pool => {
+      const alpha = Math.min(1, pool.life / 0.5) * 0.72;
+      const grad = ctx.createRadialGradient(pool.x, pool.y, 4, pool.x, pool.y, pool.radius);
+      grad.addColorStop(0, `rgba(254, 240, 138, ${alpha})`);
+      grad.addColorStop(0.55, `rgba(239, 68, 68, ${alpha * 0.9})`);
+      grad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(pool.x, pool.y, pool.radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // 3. Raised 2.5D Earthen & Stone Foundation Plots
+  function drawEarthenBuildPlots() {
+    state.pedestals.forEach(p => {
+      const isSelected = state.radialPedestal === p;
+      const pulse = 0.5 + 0.5 * Math.sin(state.time * 3.2 + p.id);
+
+      // Ground contact shadow
+      ctx.fillStyle = 'rgba(28, 48, 9, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 7, 33, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2.5D Raised Earthen Mound Rim
+      ctx.fillStyle = '#785a38';
+      ctx.strokeStyle = '#291d12';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 3, 30, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Carved Stone Pad Top
+      ctx.fillStyle = isSelected ? '#a88b63' : '#8c7250';
+      ctx.strokeStyle = isSelected ? '#fef08a' : '#3d2c1c';
+      ctx.lineWidth = isSelected ? 2.8 : 2;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 28, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (!p.tower) {
+        // Subtle glowing rune ring & hammer/plus crest
+        ctx.strokeStyle = `rgba(254, 240, 138, ${0.35 + pulse * 0.4})`;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 19, 13, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.65 + pulse * 0.35})`;
+        ctx.fillRect(p.x - 5, p.y - 1.2, 10, 2.4);
+        ctx.fillRect(p.x - 1.2, p.y - 4.5, 2.4, 9);
+      }
+    });
+  }
+
+  // 4. Left Ancient Portal Archway & Right Academy Courtyard Gatehouse
+  function drawPortalAndAcademyGatehouse() {
+    // Left Spawn: Ancient Stone & Vine Monster Portal Archway
+    state.stageCfg.portals.forEach((portal, idx) => {
+      ctx.save();
+      ctx.translate(portal.x, portal.y);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(20, 35, 8, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 38, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swirling Dark Violet Rift Inside Arch
+      const rGrad = ctx.createRadialGradient(0, -4, 4, 0, -4, 30);
+      rGrad.addColorStop(0, '#f0abfc');
+      rGrad.addColorStop(0.5, '#7e22ce');
+      rGrad.addColorStop(1, '#2e1065');
+      ctx.fillStyle = rGrad;
+      ctx.beginPath();
+      ctx.arc(0, -2, 26, Math.PI, 0);
+      ctx.lineTo(26, 14);
+      ctx.lineTo(-26, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Heavy Ink-Outlined Stone Arch Pillars
+      ctx.fillStyle = '#64748b';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-34, -18, 14, 34, 4);
+      ctx.roundRect(20, -18, 14, 34, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Arch Keystone Lintel
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.roundRect(-38, -32, 76, 16, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Overhanging Leafy Vines on Arch
+      ctx.fillStyle = '#4d7c0f';
+      ctx.beginPath();
+      ctx.arc(-26, -24, 9, 0, Math.PI * 2);
+      ctx.arc(24, -22, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    });
+
+    // Right Goal: Ornate Academy Courtyard Gatehouse (2.5D Cartoon Fantasy Castle)
+    const end = state.stageCfg.sanctuary;
+    ctx.save();
+    ctx.translate(end.x, end.y);
+
+    const hitBoost = state.sanctuaryPulse * 14;
+
+    // Ground Shadow
+    ctx.fillStyle = 'rgba(20, 35, 8, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(4, 24, 54, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main Stone Gatehouse Wall with Dark Ink Outline
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-36, -34, 72, 58, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Twin Flanking Watchtowers with Blue Academy Roofs
+    [-34, 34].forEach(ty => {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-22, ty - 16, 30, 32, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Royal Blue Roof Cap
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.arc(-7, ty - 4, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Gold Finial & Fluttering Academy Pennant
+      const wave = Math.sin(state.time * 5 + ty) * 3;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(6, ty - 8);
+      ctx.lineTo(28, ty - 6 + wave);
+      ctx.lineTo(24, ty + 2 + wave);
+      ctx.lineTo(6, ty);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Glowing Astral Crystal Core in Center Archway
+    ctx.shadowColor = state.sanctuaryPulse > 0.1 ? '#f43f5e' : '#38bdf8';
+    ctx.shadowBlur = 16 + hitBoost;
+    ctx.fillStyle = state.sanctuaryPulse > 0.1 ? '#fb7185' : '#0ea5e9';
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(13, 0);
+    ctx.lineTo(0, 18);
+    ctx.lineTo(-13, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+  }
+
+  // 5. 2.5D Sculpted Towers with Bold Dark Outlines, Ground Shadows & Elemental Auras
+  function drawTowers25D() {
+    const isHasted = state.hasteTimer > 0;
+
+    state.towers.forEach(t => {
+      const cfg = TOWER_CONFIGS[t.type];
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      // Glowing Colored Base Aura (Matching Reference Image Red/Cyan/Gold/Purple Auras!)
+      const aura = ctx.createRadialGradient(0, 4, 8, 0, 4, 42);
+      aura.addColorStop(0, cfg.auraColor);
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 42, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Arcane Haste Golden Ring
+      if (isHasted) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 34, 24, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Bold Dark Ink Outline Style
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.6;
+      ctx.lineJoin = 'round';
+
+      if (t.type === 'fire') {
+        // 2.5D Heavy Iron & Stone Cauldron Mortar (Bottom-Right Red-Aura Tower in Reference!)
+        // Stepped Stone Base
+        ctx.fillStyle = '#78716c';
+        ctx.beginPath();
+        ctx.roundRect(-22, -4, 44, 22, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        // Dark Iron Spiked Fins
+        ctx.fillStyle = '#292524';
+        ctx.beginPath();
+        ctx.moveTo(-24, 8); ctx.lineTo(-18, -12); ctx.lineTo(-12, 8);
+        ctx.moveTo(24, 8);  ctx.lineTo(18, -12);  ctx.lineTo(12, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Heavy Mortar Barrel
+        ctx.fillStyle = '#44403c';
+        ctx.beginPath();
+        ctx.roundRect(-16, -24, 32, 28, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Top Rim & Glowing Crimson-Orange Magma Core
+        ctx.fillStyle = '#292524';
+        ctx.beginPath();
+        ctx.ellipse(0, -23, 16, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const flicker = 1 + Math.sin(state.time * 14) * 0.12;
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.ellipse(0, -23, 11 * flicker, 5.5 * flicker, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.ellipse(0, -23, 5 * flicker, 2.5 * flicker, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (t.tier >= 2) {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.arc(-15, -12, 4, 0, Math.PI * 2);
+          ctx.arc(15, -12, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        if (t.tier === 3) {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(-8, -32); ctx.lineTo(0, -40); ctx.lineTo(8, -32);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (t.type === 'air') {
+        // 2.5D Sandstone Bastion Turret with Battlements & Golden-Cyan Aura (Top-Left Tower in Reference!)
+        ctx.fillStyle = '#a8a29e';
+        ctx.beginPath();
+        ctx.roundRect(-21, -22, 42, 38, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Battlement Crenellations along Top Rim
+        ctx.fillStyle = '#d6d3d1';
+        [-18, -5, 8].forEach(bx => {
+          ctx.beginPath();
+          ctx.roundRect(bx, -29, 10, 9, 3);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // Glowing Emerald-Cyan Rune Emblem on Front Wall
+        ctx.fillStyle = '#292524';
+        ctx.beginPath();
+        ctx.arc(0, 1, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(0, 1, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Levitating Wind Crystal / Archer Crest at Top
+        const bob = Math.sin(state.time * 5) * 2;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(0, -39 + bob);
+        ctx.lineTo(8, -30 + bob);
+        ctx.lineTo(0, -22 + bob);
+        ctx.lineTo(-8, -30 + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if (t.tier >= 2) {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(-22, -16); ctx.lineTo(-30, -24); ctx.lineTo(-20, -8);
+          ctx.moveTo(22, -16);  ctx.lineTo(30, -24);  ctx.lineTo(20, -8);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (t.type === 'water') {
+        // 2.5D Frost Crystal Obelisk with Gear Collar & Floating Ice Diamond (Bottom-Left Cyan Tower in Reference!)
+        // Base Pillars with Blue Ice Crystals
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.roundRect(-20, -16, 40, 32, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        // Protruding Cyan Ice Shards on Sides
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(-20, 6); ctx.lineTo(-26, -6); ctx.lineTo(-14, 2);
+        ctx.moveTo(20, 6);  ctx.lineTo(26, -6);  ctx.lineTo(14, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Stone Gear Collar at Top
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.ellipse(0, -16, 18, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Levitating Rotating Ice Diamond
+        const bob = Math.sin(state.time * 4.5) * 2.5;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath();
+        ctx.moveTo(0, -40 + bob);
+        ctx.lineTo(11, -28 + bob);
+        ctx.lineTo(0, -17 + bob);
+        ctx.lineTo(-11, -28 + bob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        if (t.tier === 3) {
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, -28 + bob, 18, 7, state.time * 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (t.type === 'earth') {
+        // Tether Lines to Stone Golems
+        t.golems.forEach(g => {
+          if (!g.dead) {
+            ctx.save();
+            ctx.strokeStyle = g.wardActive ? 'rgba(56, 189, 248, 0.55)' : 'rgba(192, 132, 252, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(g.x - t.x, g.y - t.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
+
+        // 2.5D Dark Runic Monolith with Glowing Violet/Magenta Core Crystal (Top-Right Purple Tower in Reference!)
+        ctx.fillStyle = '#3f3f46';
+        ctx.beginPath();
+        ctx.moveTo(-21, 16);
+        ctx.lineTo(-17, -24);
+        ctx.lineTo(17, -24);
+        ctx.lineTo(21, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing Runic Glyph on Front Face
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-4, -10); ctx.lineTo(4, -6); ctx.lineTo(-4, 0); ctx.lineTo(4, 6);
+        ctx.stroke();
+
+        // Magenta Crystal Crown at Apex
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 2.4;
+        ctx.fillStyle = '#e879f9';
+        ctx.beginPath();
+        ctx.moveTo(0, -38);
+        ctx.lineTo(13, -24);
+        ctx.lineTo(0, -16);
+        ctx.lineTo(-13, -24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Tier Stars/Pips under Tower Base
+      for (let pip = 0; pip < t.tier; pip++) {
+        const px = (pip - (t.tier - 1) / 2) * 8;
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(px, 21, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    });
+  }
+
+  // 6. 2.5D Runic Stone Golems (Chunky Ink-Outlined Defenders on the Dirt Road)
+  function drawStoneGolems25D() {
+    state.golems.forEach(g => {
+      if (g.dead) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(g.homeX, g.homeY, 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      const scaleAnim = 1 + g.slamAnim * 0.24;
+      ctx.scale(scaleAnim, scaleAnim);
+
+      if (g.wardActive) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Ground Shadow
+      ctx.fillStyle = 'rgba(28, 25, 23, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.2;
+
+      // Broad Stone Shoulders
+      ctx.fillStyle = '#78716c';
+      ctx.beginPath();
+      ctx.roundRect(-15, -7, 30, 14, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Main Torso & Helmet
+      ctx.fillStyle = '#a8a29e';
+      ctx.beginPath();
+      ctx.roundRect(-10, -13, 20, 23, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Runic Warhammer
+      ctx.fillStyle = '#e7e5e4';
+      ctx.fillRect(11, -11 + g.slamAnim * 6, 4, 15);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(9, -13 + g.slamAnim * 6, 9, 5);
+
+      // Glowing Rune Eyes
+      ctx.fillStyle = '#f0abfc';
+      ctx.fillRect(-6, -8, 12, 3.5);
+
+      ctx.restore();
+
+      if (g.hp < g.maxHp) {
+        const bw = 28;
+        const pct = Math.max(0, g.hp / g.maxHp);
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(g.x - bw / 2, g.y - 23, bw, 4.5);
+        ctx.fillStyle = g.wardActive ? '#38bdf8' : '#a855f7';
+        ctx.fillRect(g.x - bw / 2 + 1, g.y - 22, (bw - 2) * pct, 2.5);
+      }
+    });
+  }
+
+  // 7. 2.5D Cartoon Fantasy Enemies (Goblins, Purple Bats, Iron-Helm Orcs, Skeletons, Banner Warlord)
+  function drawEnemies25D() {
+    const globalFrozen = state.globalFreezeTimer > 0;
+
+    state.enemies.forEach(e => {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      const bob = Math.sin(e.wobble) * 2.4;
+
+      // Ground Contact Shadow
+      ctx.fillStyle = 'rgba(28, 25, 23, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, e.isFlying ? e.radius + 8 : e.radius * 0.85, e.radius * 0.9, e.radius * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Chill Aura
+      if (e.chillTimer > 0) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
+        ctx.beginPath();
+        ctx.arc(0, bob, e.radius + 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.translate(0, bob);
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 2.2;
+
+      if (e.type === 'goblin') {
+        // Chunky Green Goblin with Pointy Ears & Red Loincloth (Exact Reference Match!)
+        ctx.fillStyle = e.chillTimer > 0 ? '#38bdf8' : '#65a30d';
+        // Pointy Ears
+        ctx.beginPath();
+        ctx.moveTo(-10, -4); ctx.lineTo(-18, -8); ctx.lineTo(-10, 1);
+        ctx.moveTo(10, -4);  ctx.lineTo(18, -8);  ctx.lineTo(10, 1);
+        ctx.fill();
+        ctx.stroke();
+
+        // Body & Head
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius * 0.88, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Red Belt/Tunic
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-9, 3, 18, 5);
+
+        // Bright Yellow Eyes
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-5, -4, 3.5, 3.5);
+        ctx.fillRect(2, -4, 3.5, 3.5);
+      } else if (e.type === 'bat') {
+        // Flapping Purple Cave Bat (Exact Reference Match!)
+        const flap = Math.sin(state.time * 16 + e.id) * 7;
+        ctx.fillStyle = e.chillTimer > 0 ? '#38bdf8' : '#6b21a8';
+        // Wings
+        ctx.beginPath();
+        ctx.moveTo(-4, -2);
+        ctx.quadraticCurveTo(-18, -14 + flap, -22, 2 + flap * 0.6);
+        ctx.lineTo(-8, 4);
+        ctx.moveTo(4, -2);
+        ctx.quadraticCurveTo(18, -14 + flap, 22, 2 + flap * 0.6);
+        ctx.lineTo(8, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bat Head & Ears
+        ctx.beginPath();
+        ctx.arc(0, 0, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-4, -2, 2.5, 2.5);
+        ctx.fillRect(2, -2, 2.5, 2.5);
+      } else if (e.type === 'orc') {
+        // Iron-Helmeted Orc Warrior (Exact Reference Match!)
+        ctx.fillStyle = e.chillTimer > 0 ? '#0284c7' : '#4d7c0f';
+        ctx.beginPath();
+        ctx.roundRect(-e.radius * 0.85, -e.radius * 0.75, e.radius * 1.7, e.radius * 1.65, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        // Domed Iron Helmet
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(0, -5, e.radius * 0.78, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Tusks
+        ctx.fillStyle = '#fefce8';
+        ctx.fillRect(-7, 3, 3, 4);
+        ctx.fillRect(4, 3, 3, 4);
+      } else if (e.type === 'necromancer' || e.type === 'skeleton') {
+        // Cartoon Skull & Ribcage Skeleton (Exact Reference Match!)
+        ctx.fillStyle = e.chillTimer > 0 ? '#7dd3fc' : '#f1f5f9';
+        ctx.beginPath();
+        ctx.arc(0, -4, e.radius * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ribcage
+        ctx.fillRect(-6, 3, 12, 8);
+        ctx.strokeRect(-6, 3, 12, 8);
+
+        // Dark Eye Sockets
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(-4, -6, 3, 3);
+        ctx.fillRect(1.5, -6, 3, 3);
+      } else if (e.type === 'warlord') {
+        // Giant Banner-Carrying Ogre Warlord Boss (Exact Reference Center Ogre!)
+        ctx.fillStyle = e.chillTimer > 0 ? '#0284c7' : '#65a30d';
+        ctx.beginPath();
+        ctx.roundRect(-e.radius * 0.85, -e.radius * 0.75, e.radius * 1.7, e.radius * 1.65, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pauldron Shoulder Armor
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.arc(-e.radius * 0.75, -4, 9, 0, Math.PI * 2);
+        ctx.arc(e.radius * 0.75, -4, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tall Crimson War-Banner Pole on Back
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(10, -44, 4, 46);
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.roundRect(12, -44, 22, 26, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing Boss Eyes
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-8, -10, 5, 4);
+        ctx.fillRect(3, -10, 5, 4);
+      }
+
+      // Chrono Freeze Ice Cube Overlay
+      if (globalFrozen || e.stunTimer > 0) {
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.52)';
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-e.radius - 2, -e.radius - 2, (e.radius + 2) * 2, (e.radius + 2) * 2, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      // Crisp Outlined HP Bar
+      const barW = e.isBoss ? 54 : 28;
+      const barH = e.isBoss ? 6 : 4.5;
+      const pct = Math.max(0, e.hp / e.maxHp);
+      const bx = e.x - barW / 2;
+      const by = e.y - e.radius - 13;
+
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.fillStyle = e.isBoss ? '#facc15' : (pct > 0.45 ? '#4ade80' : '#ef4444');
+      ctx.fillRect(bx + 1, by + 1, (barW - 2) * pct, barH - 2);
+
+      if (e.burnTimer > 0) {
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(bx + barW + 5, by + 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  function drawProjectiles() {
+    state.projectiles.forEach(p => {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 1.8;
+
+      if (p.type === 'fire') {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+      } else if (p.type === 'air') {
+        const ang = p.target ? Math.atan2(p.target.y - p.y, p.target.x - p.x) : 0;
+        ctx.rotate(ang);
+        ctx.fillStyle = p.isGust ? '#facc15' : '#e0f2fe';
+        ctx.beginPath();
+        ctx.moveTo(9, 0); ctx.lineTo(-6, -5); ctx.lineTo(-3, 0); ctx.lineTo(-6, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (p.type === 'water') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f0f9ff';
+        ctx.beginPath(); ctx.arc(-1.8, -1.8, 2.3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
+
+  // 8. 2.5D Leafy Bushes, Mossy Rocks & Rustic Wooden-Post Rope Fences
+  function drawEnvironmentProps25D() {
+    // Sunlit Butterflies
+    state.butterflies.forEach(b => {
+      const wing = Math.abs(Math.sin(b.phase)) * 4 + 1;
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.ellipse(b.x - 2, b.y, wing, 2.5, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(b.x + 2, b.y, wing, 2.5, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    state.stageCfg.props.forEach(prop => {
+      ctx.save();
+      ctx.strokeStyle = '#1f330a';
+      ctx.lineWidth = 2.2;
+
+      if (prop.type === 'bush') {
+        const s = prop.s || 1;
+        ctx.translate(prop.x, prop.y);
+        ctx.scale(s, s);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(25, 45, 8, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 26, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Layered Cartoon Leaf Clusters
+        const lobes = [
+          { x: -13, y: 4, r: 13, c: '#4d7c0f' },
+          { x: 13,  y: 4, r: 13, c: '#4d7c0f' },
+          { x: 0,   y: -6, r: 16, c: '#65a30d' },
+          { x: -5,  y: -8, r: 9,  c: '#84cc16' }
+        ];
+        lobes.forEach(l => {
+          ctx.fillStyle = l.c;
+          ctx.beginPath();
+          ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      } else if (prop.type === 'stones') {
+        ctx.strokeStyle = '#292524';
+        ctx.lineWidth = 2;
+        const rocks = [
+          { dx: -14, dy: 4, rx: 10, ry: 7 },
+          { dx: 4,   dy: 6, rx: 12, ry: 8 },
+          { dx: 18,  dy: 2, rx: 8,  ry: 6 },
+          { dx: -4,  dy: -4, rx: 7, ry: 5 }
+        ];
+        rocks.forEach(r => {
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.ellipse(prop.x + r.dx, prop.y + r.dy, r.rx, r.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      } else if (prop.type === 'fence') {
+        // Rustic Wooden-Post Rope Fence along Bottom Edge (Exact Reference Match!)
+        ctx.translate(prop.x, prop.y);
+        ctx.strokeStyle = '#29170a';
+        ctx.lineWidth = 2.4;
+
+        // Horizontal Wooden Rails
+        ctx.fillStyle = '#854d27';
+        ctx.beginPath();
+        ctx.roundRect(-85, -14, 170, 8, 3);
+        ctx.roundRect(-85, 2, 170, 8, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Three Vertical Timber Posts with Rope Lashings
+        [-75, 0, 75].forEach(px => {
+          ctx.fillStyle = '#6b3b1c';
+          ctx.beginPath();
+          ctx.roundRect(px - 7, -24, 14, 38, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          // Rope Lashing Crosses
+          ctx.strokeStyle = '#d6c39c';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(px - 7, -14); ctx.lineTo(px + 7, -6);
+          ctx.moveTo(px - 7, 2);   ctx.lineTo(px + 7, 10);
+          ctx.stroke();
+          ctx.strokeStyle = '#29170a';
+          ctx.lineWidth = 2.4;
+        });
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawTargetingAndRallyOverlays() {
+    // Meteor Spell Reticle
+    if (state.armedSpellKey === 'meteor') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(state.pointerWorld.x, state.pointerWorld.y, SPELL_CONFIGS.meteor.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Existing Tower Range Circle
+    if (state.selectedTower) {
+      const t = state.selectedTower;
+      const stats = getTowerStats(t);
+      const isRally = state.rallyModeTower === t;
+      ctx.save();
+      ctx.fillStyle = isRally ? 'rgba(250, 204, 21, 0.16)' : 'rgba(56, 189, 248, 0.14)';
+      ctx.strokeStyle = isRally ? '#facc15' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, stats.range, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 9. LOCKED, ZERO-MOVEMENT RADIAL SELECTION RING (Top=Fire, Right=Air, Bottom=Water, Left=Earth)
+  // --------------------------------------------------------------------------
+  function drawLockedRadialBuildMenu() {
+    const p = state.radialPedestal;
+    if (!p || p.tower) return;
+
+    // If hovering one of the 4 locked radial buttons, preview that tower's exact attack range!
+    if (state.hoveredRadialKey) {
+      const hCfg = TOWER_CONFIGS[state.hoveredRadialKey];
+      ctx.save();
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, hCfg.range, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    // Crisp Static Connecting Ring (Zero rotation or pulsing movement!)
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 68, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Draw the 4 Locked Cardinal Buttons
+    LOCKED_RADIAL_SLOTS.forEach(slot => {
+      const cfg = TOWER_CONFIGS[slot.key];
+      const bx = p.x + slot.dx;
+      const by = p.y + slot.dy;
+      const canAfford = state.mana >= cfg.cost;
+      const isHovered = state.hoveredRadialKey === slot.key;
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.beginPath();
+      ctx.arc(bx, by + 3, 27, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Circular Wooden/Stone Medallion (Static radius 27px — never shifts!)
+      ctx.fillStyle = isHovered ? '#3f2e1e' : '#261b12';
+      ctx.strokeStyle = isHovered ? '#fef08a' : (canAfford ? cfg.color : '#57534e');
+      ctx.lineWidth = isHovered ? 3.5 : 2.8;
+      ctx.beginPath();
+      ctx.arc(bx, by, 27, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Elemental Icon
+      ctx.globalAlpha = canAfford ? 1 : 0.45;
+      ctx.font = '20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.icon, bx, by - 4);
+
+      // Cost Pill Badge at Bottom of Button
+      ctx.fillStyle = canAfford ? '#1c1917' : '#292524';
+      ctx.strokeStyle = canAfford ? '#facc15' : '#57534e';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(bx - 18, by + 11, 36, 14, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = canAfford ? '#fef08a' : '#fca5a5';
+      ctx.font = '700 10px Fredoka, sans-serif';
+      ctx.fillText(`${cfg.cost}`, bx, by + 18.5);
+      ctx.globalAlpha = 1;
+    });
+
+    ctx.restore();
+  }
+
+  function drawParticlesAndTexts() {
+    state.particles.forEach(pt => {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    state.floatingTexts.forEach(ft => {
+      ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+      ctx.font = `700 ${ft.size}px Fredoka, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 3;
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // --------------------------------------------------------------------------
+  // 14. HUD, SMART INSPECTOR POSITIONING & RESEARCH CONTROLLERS
+  // --------------------------------------------------------------------------
+  function updateHUD() {
+    document.getElementById('hudLives').textContent = `${state.lives} / ${state.maxLives}`;
+    document.getElementById('hudMana').textContent = `${state.mana}`;
+    document.getElementById('hudStars').textContent = `${getAvailableStars()}`;
+    document.getElementById('hudStageLabel').textContent = state.stageCfg.title;
+    document.getElementById('hudWave').textContent = `Wave ${Math.min(state.waveIndex + 1, WAVES.length)} / ${WAVES.length}`;
+
+    const upcomingIdx = state.waveActive ? state.waveIndex + 1 : state.waveIndex;
+    const previewContainer = document.getElementById('nextWavePreview');
+    if (upcomingIdx < WAVES.length) {
+      const counts = {};
+      WAVES[upcomingIdx].forEach(g => { counts[g.type] = (counts[g.type] || 0) + g.count; });
+      const summary = Object.entries(counts).map(([k, v]) => `${ENEMY_TYPES[k].emoji}×${v}`).join(' ');
+      document.getElementById('nextWaveIcons').textContent = summary;
+      previewContainer.classList.remove('hidden');
+    } else {
+      previewContainer.classList.add('hidden');
+    }
+
+    const btnWave = document.getElementById('btnNextWave');
+    const btnLabel = document.getElementById('btnNextWaveLabel');
+
+    if (!state.waveActive) {
+      btnWave.disabled = false;
+      btnWave.classList.remove('opacity-45', 'pointer-events-none');
+      btnWave.classList.add('btn-wave-ready');
+      btnLabel.textContent = `Start Wave ${state.waveIndex + 1}`;
+    } else if (state.spawnQueue.length === 0 && state.waveIndex + 1 < WAVES.length) {
+      btnWave.disabled = false;
+      btnWave.classList.remove('opacity-45', 'pointer-events-none');
+      btnWave.classList.add('btn-wave-ready');
+      btnLabel.textContent = `Call Wave ${state.waveIndex + 2} (+25)`;
+    } else {
+      btnWave.disabled = true;
+      btnWave.classList.add('opacity-45', 'pointer-events-none');
+      btnWave.classList.remove('btn-wave-ready');
+      btnLabel.textContent = `Wave ${state.waveIndex + 1} Active`;
+    }
+  }
+
+  function updateBossBar() {
+    const boss = state.enemies.find(e => e.isBoss && e.hp > 0);
+    const bar = document.getElementById('bossBarContainer');
+    if (boss) {
+      bar.classList.remove('hidden');
+      document.getElementById('bossName').textContent = `👹 ${boss.name}`;
+      document.getElementById('bossHpText').textContent = `${Math.max(0, boss.hp)} / ${boss.maxHp}`;
+      document.getElementById('bossHpFill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+    } else {
+      bar.classList.add('hidden');
+    }
+  }
+
+  function updateSpellCooldownUI() {
+    ['meteor', 'haste', 'freeze'].forEach(key => {
+      const rem = state.spellCooldowns[key];
+      const cap = key.charAt(0).toUpperCase() + key.slice(1);
+      const overlay = document.getElementById(`cd${cap}Overlay`);
+      if (rem > 0) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+        overlay.textContent = `${Math.ceil(rem)}s`;
+      } else {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    });
+  }
+
+  function showModeBanner(text) {
+    document.getElementById('modeBannerText').textContent = text;
+    document.getElementById('modeBanner').classList.remove('hidden');
+  }
+
+  function clearAllModes() {
+    state.radialPedestal = null;
+    state.hoveredRadialKey = null;
+    state.selectedTower = null;
+    state.rallyModeTower = null;
+    state.armedSpellKey = null;
+    document.getElementById('modeBanner').classList.add('hidden');
+    document.getElementById('upgradeCard').classList.add('hidden');
+    document.querySelectorAll('.spell-btn').forEach(b => b.classList.remove('active-spell'));
+  }
+
+  // Smartly positions the Inspector Card on the opposite side of the screen from the clicked tower
+  function positionUpgradeCardSmartly(tower) {
+    const card = document.getElementById('upgradeCard');
+    const scr = worldToScreen(tower.x, tower.y);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    card.style.top = '';
+    card.style.bottom = '';
+    card.style.left = '';
+    card.style.right = '';
+
+    if (w < 640) {
+      // Mobile: place at top-left below header if tower is low, or bottom-left if tower is high
+      card.style.left = '8px';
+      if (scr.y > h * 0.52) card.style.top = '64px';
+      else card.style.bottom = '72px';
+    } else {
+      // Desktop: place on opposite horizontal half so neighboring plots remain unobstructed
+      card.style.top = '76px';
+      if (scr.x > w * 0.52) card.style.left = '16px';
+      else card.style.right = '16px';
+    }
+  }
+
+  function openUpgradeCard(tower) {
+    clearAllModes();
+    state.selectedTower = tower;
+    const cfg = TOWER_CONFIGS[tower.type];
+    const stats = getTowerStats(tower);
+
+    document.getElementById('upgIcon').textContent = cfg.icon;
+    document.getElementById('upgName').textContent = cfg.name;
+    document.getElementById('upgTierBadge').textContent = `Tier ${tower.tier}`;
+    document.getElementById('upgSubtitle').textContent = cfg.role;
+
+    const prioRow = document.getElementById('priorityRow');
+    if (tower.type === 'earth') {
+      document.getElementById('statPrimary').textContent = `${stats.golemHp} HP`;
+      document.getElementById('statSecondaryLabel').textContent = 'Golems';
+      document.getElementById('statSecondary').textContent = `${stats.golemCount} Units`;
+      document.getElementById('btnRallyGolems').classList.remove('hidden');
+      prioRow.classList.add('hidden');
+    } else {
+      document.getElementById('statPrimary').textContent = `${stats.damage} DMG`;
+      document.getElementById('statSecondaryLabel').textContent = tower.type === 'water' ? 'Chill' : 'Cadence';
+      document.getElementById('statSecondary').textContent = tower.type === 'water'
+        ? `${Math.round(stats.slowPct * 100)}%`
+        : `${stats.fireRate.toFixed(2)}s`;
+      document.getElementById('btnRallyGolems').classList.add('hidden');
+      prioRow.classList.remove('hidden');
+      document.getElementById('btnCyclePriority').textContent = tower.priority;
+    }
+    document.getElementById('statRange').textContent = `${stats.range}px`;
+
+    const perkBox = document.getElementById('upgNextPerk');
+    perkBox.textContent = tower.tier < 3 ? cfg.tierPerks[tower.tier] : 'Maximum Mastery Reached (Tier 3)';
+
+    document.getElementById('sellRefundText').textContent = Math.round(tower.totalInvested * 0.75);
+    refreshUpgradeButtonState();
+    positionUpgradeCardSmartly(tower);
+    document.getElementById('upgradeCard').classList.remove('hidden');
+  }
+
+  function refreshUpgradeButtonState() {
+    const t = state.selectedTower;
+    if (!t) return;
+    const btn = document.getElementById('btnUpgradeTower');
+    const costSpan = document.getElementById('upgCostText');
+    if (t.tier >= 3) {
+      btn.disabled = true;
+      costSpan.textContent = 'MAX';
+    } else {
+      const cost = getUpgradeCost(t);
+      costSpan.textContent = `${cost}`;
+      btn.disabled = state.mana < cost;
+    }
+  }
+
+  function renderStageAndResearchModal() {
+    const avail = getAvailableStars();
+    document.getElementById('modalStarBalance').textContent = `${avail} ⭐`;
+
+    [1, 2].forEach(id => {
+      const s = saveData.starsEarned[id] || 0;
+      document.getElementById(`stage${id}StarsBadge`).textContent = '⭐'.repeat(s) + '☆'.repeat(3 - s);
+    });
+
+    const grid = document.getElementById('researchGrid');
+    grid.innerHTML = '';
+    RESEARCH_DEFS.forEach(r => {
+      const rank = saveData.research[r.key] || 0;
+      const maxed = rank >= r.maxRank;
+      const cost = maxed ? 0 : r.costPerRank[rank];
+      const canBuy = !maxed && avail >= cost;
+
+      const card = document.createElement('div');
+      card.className = 'rounded-2xl bg-stone-900/90 border border-amber-800/50 p-3 flex items-center justify-between gap-2.5';
+      card.innerHTML = `
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span>${r.icon}</span>
+            <span class="font-bold text-xs text-amber-200 truncate">${r.name}</span>
+            <span class="text-[10px] px-1.5 py-0.2 rounded bg-stone-800 text-sky-300 font-bold">Rank ${rank}/${r.maxRank}</span>
+          </div>
+          <p class="text-[11px] text-amber-100/70 mt-0.5 leading-snug">${r.desc}</p>
+        </div>
+        <button data-res="${r.key}" ${!canBuy ? 'disabled' : ''} class="shrink-0 px-2.5 py-1.5 rounded-xl ${maxed ? 'bg-stone-800 text-stone-400' : (canBuy ? 'bg-amber-500 hover:bg-amber-400 text-stone-950 cursor-pointer' : 'bg-stone-800 text-stone-500 opacity-60')} font-extrabold text-xs">
+          ${maxed ? 'MAX' : `${cost} ⭐`}
+        </button>
+      `;
+      grid.appendChild(card);
+    });
+
+    grid.querySelectorAll('button[data-res]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.init();
+        const key = btn.dataset.res;
+        const def = RESEARCH_DEFS.find(x => x.key === key);
+        const rank = saveData.research[key] || 0;
+        if (rank >= def.maxRank) return;
+        const cost = def.costPerRank[rank];
+        if (getAvailableStars() < cost) return;
+        saveData.research[key] = rank + 1;
+        persistProgress();
+        sfx.playUpgrade();
+        renderStageAndResearchModal();
+        updateHUD();
+      });
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 15. INPUT HANDLERS (Locked Radial Ring + Spells + Keyboard Shortcuts)
+  // --------------------------------------------------------------------------
+  canvas.addEventListener('pointermove', (e) => {
+    const pt = screenToWorld(e.clientX, e.clientY);
+    state.pointerWorld = pt;
+
+    // Detect hover over the 4 locked radial buttons (without moving them!)
+    if (state.radialPedestal && !state.radialPedestal.tower) {
+      let found = null;
+      for (const slot of LOCKED_RADIAL_SLOTS) {
+        const bx = state.radialPedestal.x + slot.dx;
+        const by = state.radialPedestal.y + slot.dy;
+        if (Math.hypot(pt.x - bx, pt.y - by) <= 30) {
+          found = slot.key;
+          break;
+        }
+      }
+      state.hoveredRadialKey = found;
+    } else {
+      state.hoveredRadialKey = null;
+    }
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    sfx.init();
+    if (!state.started || state.gameOver || state.victory) return;
+
+    const pt = screenToWorld(e.clientX, e.clientY);
+    state.pointerWorld = pt;
+
+    // 1. Cast Astral Meteor if armed
+    if (state.armedSpellKey === 'meteor') {
+      castAstralMeteorAt(pt.x, pt.y);
+      clearAllModes();
+      return;
+    }
+
+    // 2. Check Locked Radial Build Menu Buttons FIRST (so taps never fall through!)
+    if (state.radialPedestal && !state.radialPedestal.tower) {
+      for (const slot of LOCKED_RADIAL_SLOTS) {
+        const bx = state.radialPedestal.x + slot.dx;
+        const by = state.radialPedestal.y + slot.dy;
+        if (Math.hypot(pt.x - bx, pt.y - by) <= 31) {
+          buildTowerOnPedestal(state.radialPedestal, slot.key);
+          return;
+        }
+      }
+    }
+
+    // 3. Place Rally Point if active
+    if (state.rallyModeTower) {
+      if (rallyEarthTower(state.rallyModeTower, pt.x, pt.y)) {
+        const t = state.rallyModeTower;
+        clearAllModes();
+        openUpgradeCard(t);
+      }
+      return;
+    }
+
+    // 4. Check Earthen Build Plots
+    let clickedPedestal = null;
+    for (const p of state.pedestals) {
+      if (Math.hypot(pt.x - p.x, pt.y - p.y) <= 34) {
+        clickedPedestal = p;
+        break;
+      }
+    }
+
+    if (clickedPedestal) {
+      if (clickedPedestal.tower) {
+        openUpgradeCard(clickedPedestal.tower);
+      } else {
+        const wasSame = state.radialPedestal === clickedPedestal;
+        clearAllModes();
+        if (!wasSame) {
+          state.radialPedestal = clickedPedestal;
+        }
+      }
+    } else {
+      clearAllModes();
+    }
+  });
+
+  // Spell Buttons & Keyboard Shortcuts ([1]-[4] when radial open, [Q][W][E] for spells)
+  document.querySelectorAll('.spell-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sfx.init();
+      triggerSpellButton(btn.dataset.spell);
+    });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!state.started) return;
+    if (state.radialPedestal && !state.radialPedestal.tower) {
+      if (e.key === '1') buildTowerOnPedestal(state.radialPedestal, 'fire');
+      else if (e.key === '2') buildTowerOnPedestal(state.radialPedestal, 'air');
+      else if (e.key === '3') buildTowerOnPedestal(state.radialPedestal, 'water');
+      else if (e.key === '4') buildTowerOnPedestal(state.radialPedestal, 'earth');
+    }
+    if (e.key.toLowerCase() === 'q') triggerSpellButton('meteor');
+    else if (e.key.toLowerCase() === 'w') triggerSpellButton('haste');
+    else if (e.key.toLowerCase() === 'e') triggerSpellButton('freeze');
+    else if (e.key === 'Escape') clearAllModes();
+  });
+
+  // Upgrade Card Controls
+  document.getElementById('btnUpgradeTower').addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.init();
+    if (state.selectedTower) upgradeTower(state.selectedTower);
+  });
+
+  document.getElementById('btnSellTower').addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.init();
+    if (state.selectedTower) sellTower(state.selectedTower);
+  });
+
+  document.getElementById('btnCyclePriority').addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.init();
+    if (!state.selectedTower || state.selectedTower.type === 'earth') return;
+    const idx = PRIORITIES.indexOf(state.selectedTower.priority);
+    state.selectedTower.priority = PRIORITIES[(idx + 1) % PRIORITIES.length];
+    document.getElementById('btnCyclePriority').textContent = state.selectedTower.priority;
+  });
+
+  document.getElementById('btnRallyGolems').addEventListener('click', (e) => {
+    e.stopPropagation();
+    sfx.init();
+    if (state.selectedTower && state.selectedTower.type === 'earth') {
+      const t = state.selectedTower;
+      clearAllModes();
+      state.selectedTower = t;
+      state.rallyModeTower = t;
+      showModeBanner('Tap along the dirt road inside the golden ring to station Golems');
+    }
+  });
+
+  document.getElementById('btnCloseUpgrade').addEventListener('click', (e) => {
+    e.stopPropagation();
+    clearAllModes();
+  });
+
+  document.getElementById('btnCancelMode').addEventListener('click', (e) => {
+    e.stopPropagation();
+    clearAllModes();
+  });
+
+  // Top HUD Controls
+  document.getElementById('btnNextWave').addEventListener('click', () => {
+    sfx.init();
+    startNextWave();
+  });
+
+  document.getElementById('btnSpeed').addEventListener('click', () => {
+    sfx.init();
+    state.speed = state.speed === 1 ? 2 : 1;
+    document.getElementById('btnSpeed').textContent = `${state.speed}x`;
+  });
+
+  document.getElementById('btnPause').addEventListener('click', () => {
+    sfx.init();
+    state.paused = !state.paused;
+    document.getElementById('iconPause').classList.toggle('hidden', state.paused);
+    document.getElementById('iconPlay').classList.toggle('hidden', !state.paused);
+    showToast(state.paused ? 'Game Paused' : 'Resumed');
+  });
+
+  document.getElementById('btnAudio').addEventListener('click', () => {
+    sfx.init();
+    const muted = sfx.toggleMute();
+    document.getElementById('iconSoundOn').classList.toggle('hidden', muted);
+    document.getElementById('iconSoundOff').classList.toggle('hidden', !muted);
+  });
+
+  document.getElementById('btnCodex').addEventListener('click', () => {
+    sfx.init();
+    document.getElementById('codexModal').classList.remove('hidden');
+    document.getElementById('codexModal').classList.add('flex');
+  });
+
+  document.getElementById('btnCloseCodex').addEventListener('click', () => {
+    document.getElementById('codexModal').classList.add('hidden');
+    document.getElementById('codexModal').classList.remove('flex');
+  });
+
+  // Stage Select & Academy Research Modal
+  function openStageModal() {
+    renderStageAndResearchModal();
+    document.getElementById('stageModal').classList.remove('hidden');
+    document.getElementById('stageModal').classList.add('flex');
+  }
+
+  document.getElementById('btnStages').addEventListener('click', () => {
+    sfx.init();
+    openStageModal();
+  });
+
+  document.getElementById('btnOpenResearchTop').addEventListener('click', () => {
+    sfx.init();
+    openStageModal();
+  });
+
+  document.getElementById('btnPlayStage1').addEventListener('click', () => {
+    sfx.init();
+    sfx.playUpgrade();
+    state.started = true;
+    loadStage(1);
+    document.getElementById('stageModal').classList.add('hidden');
+    document.getElementById('stageModal').classList.remove('flex');
+  });
+
+  document.getElementById('btnPlayStage2').addEventListener('click', () => {
+    sfx.init();
+    sfx.playUpgrade();
+    state.started = true;
+    loadStage(2);
+    document.getElementById('stageModal').classList.add('hidden');
+    document.getElementById('stageModal').classList.remove('flex');
+  });
+
+  document.getElementById('btnResetResearch').addEventListener('click', () => {
+    sfx.init();
+    saveData.research = { treasury: 0, fortification: 0, resonance: 0, mastery: 0 };
+    persistProgress();
+    renderStageAndResearchModal();
+    updateHUD();
+    showToast('Academy Research Stars Refunded');
+  });
+
+  document.getElementById('btnReplay').addEventListener('click', () => {
+    sfx.init();
+    document.getElementById('endModal').classList.add('hidden');
+    document.getElementById('endModal').classList.remove('flex');
+    loadStage(state.currentStageId);
+  });
+
+  document.getElementById('btnNextStage').addEventListener('click', () => {
+    sfx.init();
+    document.getElementById('endModal').classList.add('hidden');
+    document.getElementById('endModal').classList.remove('flex');
+    openStageModal();
+  });
+
+  // --------------------------------------------------------------------------
+  // 16. MAIN GAME LOOP
+  // --------------------------------------------------------------------------
+  let lastFrameTime = 0;
+  function gameLoop(timestamp) {
+    if (!lastFrameTime) lastFrameTime = timestamp;
+    const dt = (timestamp - lastFrameTime) / 1000;
+    lastFrameTime = timestamp;
+
+    updateSimulation(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  window.onload = function () {
+    resizeCanvas();
+    loadStage(1);
+    renderStageAndResearchModal();
+    requestAnimationFrame(gameLoop);
+  };
+})();
+</script>
+</body>
+</html>
